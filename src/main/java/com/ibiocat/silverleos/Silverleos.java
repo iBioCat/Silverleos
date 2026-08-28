@@ -3,7 +3,10 @@ package com.ibiocat.silverleos;
 import com.ibiocat.silverleos.registry.ModEntities;
 import com.ibiocat.silverleos.registry.ModItems;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.MobCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +27,20 @@ public class Silverleos implements ModInitializer {
 	public void onInitialize() {
 		ModEntities.initialize();
 		ModItems.initialize();
+		registerSpawns();
 
 		LOGGER.info("Silverleos stirs in the deep dark...");
+	}
+
+	/// Rare solitary cave spawn. Weight 5 is in the witch/enderman ballpark.
+	/// Mountain peaks (Y > 300) are a separate pass.
+	private static void registerSpawns() {
+		BiomeModifications.addSpawn(
+				BiomeSelectors.foundInOverworld(),
+				MobCategory.MONSTER,
+				ModEntities.SILVERLEOS,
+				5,
+				1,
+				1);
 	}
 }

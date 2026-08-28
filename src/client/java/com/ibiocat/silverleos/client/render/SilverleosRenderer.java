@@ -1,7 +1,10 @@
 package com.ibiocat.silverleos.client.render;
 
+import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.renderer.GeoEntityRenderer;
+import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
 import com.ibiocat.silverleos.entity.SilverleosEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
@@ -21,5 +24,10 @@ public class SilverleosRenderer extends GeoEntityRenderer<SilverleosEntity, Livi
 		((GeoRenderState) renderState).addGeckolibData(
 				CamouflageTextures.TEXTURE_TICKET,
 				CamouflageTextures.textureFor(animatable));
+	}
+
+	@Override
+	public void adjustModelBonesForRender(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
+		DefaultAnimations.hardcodedHeadRotation(pass, bones, "head");
 	}
 }

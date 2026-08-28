@@ -5,13 +5,20 @@ import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -24,10 +31,13 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-/// The Silverleos (Чешуйник): a slow, ancient cave dweller that wanders the dark.
+/// The Silverleos (Чешуйник): an ambush cave dweller. Stands still while hidden;
+/// walking, a torch, a nearby player, or a hit breaks camouflage.
 ///
 /// Camouflage is computed on the server and synced as a 0..1 visibility value so
 /// every client sees the same blend. The client maps that to an opaque skin made
@@ -35,6 +45,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
 	private static final RawAnimation WALK_ANIM = RawAnimation.begin().thenLoop("walk");
+	private static final RawAnimation HIDE_ANIM = RawAnimation.begin().thenLoop("hide");
+	private static final RawAnimation ATTACK_ANIM = RawAnimation.begin().thenPlay("attack");
+	private static final RawAnimation DEATH_ANIM = RawAnimation.begin().thenPlayAndHold("death");
 
 	private static final EntityDataAccessor<Float> DATA_VISIBILITY =
 			SynchedEntityData.defineId(SilverleosEntity.class, EntityDataSerializers.FLOAT);
@@ -57,11 +70,42 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
+		// Enderman-equivalent on Normal: 40 HP, 7 melee, 0.3 speed. Ranged (skeleton) comes with the spit.
 		return Mob.createMobAttributes()
-				.add(Attributes.MAX_HEALTH, 24.0D)
-				.add(Attributes.MOVEMENT_SPEED, 0.18D)
+				.add(Attributes.MAX_HEALTH, 40.0D)
+				.add(Attributes.MOVEMENT_SPEED, 0.3D)
+				.add(Attributes.ATTACK_DAMAGE, 7.0D)
 				.add(Attributes.FOLLOW_RANGE, 16.0D)
 				.add(Attributes.KNOCKBACK_RESISTANCE, 0.4D);
+	}
+
+	/// Natural cave spawn: lower half of the dimension, no sky, light ignored. Eggs and
+	/// `/summon` skip the cave checks so they still work on the surface.
+	public static boolean checkCaveSpawnRules(
+			EntityType<SilverleosEntity> type,
+			ServerLevelAccessor level,
+			EntitySpawnReason reason,
+			BlockPos pos,
+			RandomSource random) {
+		if (reason != EntitySpawnReason.NATURAL && reason != EntitySpawnReason.CHUNK_GENERATION) {
+			return Mob.checkMobSpawnRules(type, level, reason, pos, random);
+		}
+		if (level.getDifficulty() == Difficulty.PEACEFUL) {
+			return false;
+		}
+		if (level.canSeeSky(pos)) {
+			return false;
+		}
+		int caveMidY = level.getMinY() + level.getHeight() / 2;
+		if (pos.getY() > caveMidY) {
+			return false;
+		}
+		return Mob.checkMobSpawnRules(type, level, reason, pos, random);
+	}
+
+	@Override
+	public int getMaxSpawnClusterSize() {
+		return 1;
 	}
 
 	@Override
@@ -73,9 +117,9 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	@Override
 	protected void registerGoals() {
 		this.goalSelector.addGoal(0, new FloatGoal(this));
-		this.goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 0.8D));
-		this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8.0F));
-		this.goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+		this.goalSelector.addGoal(1, new DisturbedStrollGoal(0.8D));
+		this.goalSelector.addGoal(2, new DisturbedLookAtPlayerGoal(8.0F));
+		this.goalSelector.addGoal(3, new DisturbedRandomLookGoal());
 	}
 
 	@Override
@@ -84,6 +128,9 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 		super.tick();
 
 		if (!this.level().isClientSide()) {
+			if (!isDisturbed()) {
+				this.getNavigation().stop();
+			}
 			tickCamouflage();
 		}
 	}
@@ -110,11 +157,10 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 		setVisibility(current);
 	}
 
-	private boolean shouldReveal() {
+	/// External reasons to drop camouflage. Walking is not included: stroll used to
+	/// feed back into this and the mob could never settle into a hide.
+	private boolean isDisturbed() {
 		if (this.forceRevealTicks > 0 || this.hurtTime > 0) {
-			return true;
-		}
-		if (this.walkAnimation.speed() > 0.02F) {
 			return true;
 		}
 		if (this.level().getBrightness(LightLayer.BLOCK, this.blockPosition()) >= BLOCK_LIGHT_REVEAL) {
@@ -122,6 +168,10 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 		}
 		Player nearest = this.level().getNearestPlayer(this, PLAYER_REVEAL_RANGE);
 		return nearest != null && !nearest.isSpectator();
+	}
+
+	private boolean shouldReveal() {
+		return isDisturbed() || this.walkAnimation.speed() > 0.02F;
 	}
 
 	public float getVisibility() {
@@ -153,13 +203,93 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	}
 
 	@Override
+	protected SoundEvent getAmbientSound() {
+		return SoundEvents.SILVERFISH_AMBIENT;
+	}
+
+	@Override
+	protected SoundEvent getHurtSound(DamageSource damageSource) {
+		return SoundEvents.SILVERFISH_HURT;
+	}
+
+	@Override
+	protected SoundEvent getDeathSound() {
+		return SoundEvents.SILVERFISH_DEATH;
+	}
+
+	@Override
+	protected void playStepSound(BlockPos pos, BlockState state) {
+		this.playSound(SoundEvents.SILVERFISH_STEP, 0.15F, 1.0F);
+	}
+
+	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<>("movement", 5, state ->
-				state.isMoving() ? state.setAndContinue(WALK_ANIM) : state.setAndContinue(IDLE_ANIM)));
+		controllers.add(new AnimationController<>("movement", 5, state -> {
+			if (isDeadOrDying()) {
+				return state.setAndContinue(DEATH_ANIM);
+			}
+			if (state.isMoving()) {
+				return state.setAndContinue(WALK_ANIM);
+			}
+			// Synced visibility: hide pose while camouflaged, idle once revealed.
+			if (getVisibility() < 0.5F) {
+				return state.setAndContinue(HIDE_ANIM);
+			}
+			return state.setAndContinue(IDLE_ANIM);
+		}));
+		controllers.add(DefaultAnimations.genericAttackAnimation(ATTACK_ANIM));
 	}
 
 	@Override
 	public AnimatableInstanceCache getAnimatableInstanceCache() {
 		return this.cache;
+	}
+
+	private final class DisturbedStrollGoal extends WaterAvoidingRandomStrollGoal {
+		private DisturbedStrollGoal(double speedModifier) {
+			super(SilverleosEntity.this, speedModifier);
+		}
+
+		@Override
+		public boolean canUse() {
+			return isDisturbed() && super.canUse();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return isDisturbed() && super.canContinueToUse();
+		}
+	}
+
+	private final class DisturbedLookAtPlayerGoal extends LookAtPlayerGoal {
+		private DisturbedLookAtPlayerGoal(float lookDistance) {
+			super(SilverleosEntity.this, Player.class, lookDistance);
+		}
+
+		@Override
+		public boolean canUse() {
+			return isDisturbed() && super.canUse();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return isDisturbed() && super.canContinueToUse();
+		}
+	}
+
+	private final class DisturbedRandomLookGoal extends RandomLookAroundGoal {
+		private DisturbedRandomLookGoal() {
+			super(SilverleosEntity.this);
+		}
+
+		@Override
+		public boolean canUse() {
+			return isDisturbed() && super.canUse();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return isDisturbed() && super.canContinueToUse();
+		}
 	}
 }

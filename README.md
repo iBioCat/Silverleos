@@ -24,7 +24,7 @@ code refers to Mojang names such as `PathfinderMob`, `Level`, and `Identifier`.
 Java 25 does not need to be installed: the Gradle toolchain resolver downloads it automatically.
 
 ```bash
-./gradlew build      # produces build/libs/silverleos-1.1.0.jar
+./gradlew build      # produces build/libs/silverleos-1.2.0.jar
 ./gradlew runClient  # launches a dev client with the mod loaded
 ./gradlew runServer  # launches a dev server
 ```
@@ -60,15 +60,17 @@ src/client/resources/assets/silverleos/
 > **Note:** GeckoLib 5.5 loads assets from `geckolib/models/` and `geckolib/animations/`,
 > not the older `geo/` and `animations/` root directories.
 
-## Replacing the placeholder assets
+## Replacing the model
 
-The bundled model, animations, and texture are functional placeholders. To swap in real art:
+To replace the model, drop Dima's GeckoLib `geo.json` / `animation.json` (or convert a Java Block
+`.bbmodel` with `tools/bbmodel_to_geo.py`) over:
 
-1. Build the model in [Blockbench](https://blockbench.net) using the **Bedrock Entity** format.
-2. Export the geometry to `geckolib/models/entity/silverleos.geo.json`.
-3. Export animations to `geckolib/animations/entity/silverleos.animation.json`, keeping the
-   animation names `idle` and `walk` (or update the `RawAnimation` constants in `SilverleosEntity`).
-4. Replace `textures/entity/silverleos.png`.
+- `geckolib/models/entity/silverleos.geo.json`
+- `geckolib/animations/entity/silverleos.animation.json`
+- `textures/entity/silverleos.png`
+
+Keep clip names `idle`, `walk`, `hide`, `attack`, `death` in sync with `RawAnimation` constants
+in `SilverleosEntity`. The head bone must be named `head`. Dima's current texture size is 64×64.
 
 ## License
 

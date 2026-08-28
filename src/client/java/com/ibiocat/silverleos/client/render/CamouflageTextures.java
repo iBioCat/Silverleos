@@ -35,7 +35,7 @@ final class CamouflageTextures {
 			DataTicket.create("silverleos_camo_texture", new TypeToken<Identifier>() {});
 
 	static final Identifier ORIGINAL_TEXTURE = Silverleos.id("textures/entity/silverleos.png");
-	private static final int SIZE = 128;
+	private static final int SIZE = 64;
 	private static final int TILE = 16;
 	private static final int[][] SAMPLE_OFFSETS = {
 			{0, -1, 0},
