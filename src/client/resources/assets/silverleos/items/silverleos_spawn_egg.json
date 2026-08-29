@@ -1,16 +1,6 @@
 {
 	"model": {
 		"type": "minecraft:model",
-		"model": "minecraft:item/template_spawn_egg",
-		"tints": [
-			{
-				"type": "minecraft:constant",
-				"value": 4025146
-			},
-			{
-				"type": "minecraft:constant",
-				"value": 13214247
-			}
-		]
+		"model": "silverleos:item/silverleos_spawn_egg"
 	}
 }

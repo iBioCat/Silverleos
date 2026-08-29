@@ -1,4 +1,7 @@
 {
 	"entity.silverleos.silverleos": "Silverleos",
-	"item.silverleos.silverleos_spawn_egg": "Silverleos Spawn Egg"
+	"entity.silverleos.silverleos_spit": "Silverleos Spit",
+	"item.silverleos.silverleos_spawn_egg": "Silverleos Spawn Egg",
+	"item.silverleos.silverleos_spit": "Silverleos Spit",
+	"effect.silverleos.itch": "Itch"
 }

@@ -1,5 +1,6 @@
 package com.ibiocat.silverleos;
 
+import com.ibiocat.silverleos.registry.ModEffects;
 import com.ibiocat.silverleos.registry.ModEntities;
 import com.ibiocat.silverleos.registry.ModItems;
 import net.fabricmc.api.ModInitializer;
@@ -25,6 +26,7 @@ public class Silverleos implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModEffects.initialize();
 		ModEntities.initialize();
 		ModItems.initialize();
 		registerSpawns();

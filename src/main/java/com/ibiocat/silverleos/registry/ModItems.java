@@ -20,6 +20,13 @@ public final class ModItems {
 			new Item.Properties().spawnEgg(ModEntities.SILVERLEOS)
 	);
 
+	/// Sprite-only item: ThrownItemRenderer draws this for the spit projectile.
+	public static final Item SILVERLEOS_SPIT = register(
+			"silverleos_spit",
+			Item::new,
+			new Item.Properties()
+	);
+
 	private ModItems() {}
 
 	public static void initialize() {

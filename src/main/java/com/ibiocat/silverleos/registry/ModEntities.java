@@ -2,6 +2,7 @@ package com.ibiocat.silverleos.registry;
 
 import com.ibiocat.silverleos.Silverleos;
 import com.ibiocat.silverleos.entity.SilverleosEntity;
+import com.ibiocat.silverleos.entity.SilverleosSpit;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricEntityType;
 import net.minecraft.core.Registry;
@@ -33,6 +34,19 @@ public final class ModEntities {
 					.eyeHeight(1.55f)
 					.clientTrackingRange(10)
 					.build(SILVERLEOS_KEY)
+	);
+
+	public static final ResourceKey<EntityType<?>> SILVERLEOS_SPIT_KEY =
+			ResourceKey.create(Registries.ENTITY_TYPE, Silverleos.id("silverleos_spit"));
+
+	public static final EntityType<SilverleosSpit> SILVERLEOS_SPIT = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE,
+			SILVERLEOS_SPIT_KEY,
+			EntityType.Builder.<SilverleosSpit>of(SilverleosSpit::new, MobCategory.MISC)
+					.sized(0.25f, 0.25f)
+					.clientTrackingRange(4)
+					.updateInterval(10)
+					.build(SILVERLEOS_SPIT_KEY)
 	);
 
 	private ModEntities() {}

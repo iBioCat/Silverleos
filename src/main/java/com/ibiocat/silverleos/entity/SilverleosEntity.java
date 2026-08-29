@@ -7,6 +7,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.util.GeckoLibUtil;
+import com.ibiocat.silverleos.registry.ModEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -17,17 +18,25 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -35,9 +44,13 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.EnumSet;
 
 /// The Silverleos (Чешуйник): an ambush cave dweller. Stands still while hidden;
-/// walking, a torch, a nearby player, or a hit breaks camouflage.
+/// walking, a torch, a nearby player, or a hit breaks camouflage. Combat opens
+/// with spit, then claws; spit repeats every 10s. Both can apply itch.
 ///
 /// Camouflage is computed on the server and synced as a 0..1 visibility value so
 /// every client sees the same blend. The client maps that to an opaque skin made
@@ -58,12 +71,20 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	private static final float PLAYER_REVEAL_RANGE = 5.0F;
 	private static final int BLOCK_LIGHT_REVEAL = 8;
 	private static final int REVEAL_AFTER_HIT_TICKS = 40;
+	private static final int SPIT_COOLDOWN_TICKS = 10 * 20;
+	private static final int SPIT_WINDUP_TICKS = 10;
+	private static final float SPIT_MAX_RANGE = 16.0F;
+	private static final float SPIT_SPEED = 1.2F;
+	private static final float SPIT_INACCURACY = 4.0F;
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
 	/// Previous tick's visibility, used only on the client to lerp with partial ticks.
 	private float visibilityO = 1.0F;
 	private int forceRevealTicks;
+	private int spitCooldown;
+	/// Canon: first strike is always a spit, then claws.
+	private boolean openedWithSpit;
 
 	public SilverleosEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
 		super(entityType, level);
@@ -117,9 +138,13 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	@Override
 	protected void registerGoals() {
 		this.goalSelector.addGoal(0, new FloatGoal(this));
-		this.goalSelector.addGoal(1, new DisturbedStrollGoal(0.8D));
-		this.goalSelector.addGoal(2, new DisturbedLookAtPlayerGoal(8.0F));
-		this.goalSelector.addGoal(3, new DisturbedRandomLookGoal());
+		this.goalSelector.addGoal(1, new SpitGoal());
+		this.goalSelector.addGoal(2, new RevealedMeleeGoal(1.0D));
+		this.goalSelector.addGoal(3, new DisturbedStrollGoal(0.8D));
+		this.goalSelector.addGoal(4, new DisturbedLookAtPlayerGoal(8.0F));
+		this.goalSelector.addGoal(5, new DisturbedRandomLookGoal());
+		this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+		this.targetSelector.addGoal(2, new DisturbedNearestPlayerGoal());
 	}
 
 	@Override
@@ -128,8 +153,12 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 		super.tick();
 
 		if (!this.level().isClientSide()) {
+			if (this.spitCooldown > 0) {
+				this.spitCooldown--;
+			}
 			if (!isDisturbed()) {
 				this.getNavigation().stop();
+				this.openedWithSpit = false;
 			}
 			tickCamouflage();
 		}
@@ -160,6 +189,9 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	/// External reasons to drop camouflage. Walking is not included: stroll used to
 	/// feed back into this and the mob could never settle into a hide.
 	private boolean isDisturbed() {
+		if (this.getTarget() != null && this.getTarget().isAlive()) {
+			return true;
+		}
 		if (this.forceRevealTicks > 0 || this.hurtTime > 0) {
 			return true;
 		}
@@ -192,6 +224,8 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 		super.addAdditionalSaveData(output);
 		output.putFloat("CamouflageVisibility", getVisibility());
 		output.putInt("ForceRevealTicks", this.forceRevealTicks);
+		output.putInt("SpitCooldown", this.spitCooldown);
+		output.putBoolean("OpenedWithSpit", this.openedWithSpit);
 	}
 
 	@Override
@@ -199,6 +233,8 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 		super.readAdditionalSaveData(input);
 		setVisibility(input.getFloatOr("CamouflageVisibility", 1.0F));
 		this.forceRevealTicks = input.getIntOr("ForceRevealTicks", 0);
+		this.spitCooldown = input.getIntOr("SpitCooldown", 0);
+		this.openedWithSpit = input.getBooleanOr("OpenedWithSpit", false);
 		this.visibilityO = getVisibility();
 	}
 
@@ -243,6 +279,92 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	@Override
 	public AnimatableInstanceCache getAnimatableInstanceCache() {
 		return this.cache;
+	}
+
+	@Override
+	public boolean doHurtTarget(ServerLevel level, Entity target) {
+		boolean hit = super.doHurtTarget(level, target);
+		if (hit && target instanceof LivingEntity living) {
+			living.addEffect(new MobEffectInstance(ModEffects.ITCH, SilverleosSpit.ITCH_TICKS, 0));
+		}
+		return hit;
+	}
+
+	private void spitAt(LivingEntity target) {
+		if (this.level().isClientSide()) {
+			return;
+		}
+		SilverleosSpit spit = new SilverleosSpit(this.level(), this);
+		Vec3 to = target.getEyePosition().subtract(spit.position());
+		spit.shoot(to.x, to.y, to.z, SPIT_SPEED, SPIT_INACCURACY);
+		this.level().addFreshEntity(spit);
+		this.playSound(SoundEvents.LLAMA_SPIT, 1.0F, 0.7F + this.random.nextFloat() * 0.3F);
+		this.swing(InteractionHand.MAIN_HAND);
+		this.openedWithSpit = true;
+		this.spitCooldown = SPIT_COOLDOWN_TICKS;
+	}
+
+	private final class SpitGoal extends Goal {
+		private int windup;
+
+		private SpitGoal() {
+			setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+		}
+
+		@Override
+		public boolean canUse() {
+			LivingEntity target = getTarget();
+			return target != null
+					&& target.isAlive()
+					&& spitCooldown <= 0
+					&& distanceTo(target) < SPIT_MAX_RANGE
+					&& hasLineOfSight(target);
+		}
+
+		@Override
+		public void start() {
+			windup = SPIT_WINDUP_TICKS;
+			getNavigation().stop();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return windup > 0 && canUse();
+		}
+
+		@Override
+		public void tick() {
+			LivingEntity target = getTarget();
+			if (target == null) {
+				return;
+			}
+			getLookControl().setLookAt(target, 30.0F, 30.0F);
+			if (--windup <= 0) {
+				spitAt(target);
+			}
+		}
+	}
+
+	private final class RevealedMeleeGoal extends MeleeAttackGoal {
+		private RevealedMeleeGoal(double speedModifier) {
+			super(SilverleosEntity.this, speedModifier, true);
+		}
+
+		@Override
+		public boolean canUse() {
+			return openedWithSpit && super.canUse();
+		}
+	}
+
+	private final class DisturbedNearestPlayerGoal extends NearestAttackableTargetGoal<Player> {
+		private DisturbedNearestPlayerGoal() {
+			super(SilverleosEntity.this, Player.class, true);
+		}
+
+		@Override
+		public boolean canUse() {
+			return isDisturbed() && super.canUse();
+		}
 	}
 
 	private final class DisturbedStrollGoal extends WaterAvoidingRandomStrollGoal {
