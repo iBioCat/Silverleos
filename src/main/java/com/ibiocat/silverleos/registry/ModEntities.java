@@ -30,7 +30,8 @@ public final class ModEntities {
 									SpawnPlacementTypes.ON_GROUND,
 									Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
 									SilverleosEntity::checkCaveSpawnRules))
-					.sized(1.2f, 1.9f)
+					// 1.0 wide so a mob flush to a wall is not already inside the next block.
+					.sized(1.0f, 1.9f)
 					.eyeHeight(1.55f)
 					.clientTrackingRange(10)
 					.build(SILVERLEOS_KEY)

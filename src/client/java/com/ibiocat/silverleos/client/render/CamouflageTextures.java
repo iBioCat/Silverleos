@@ -37,6 +37,10 @@ final class CamouflageTextures {
 	static final Identifier ORIGINAL_TEXTURE = Silverleos.id("textures/entity/silverleos.png");
 	private static final int SIZE = 64;
 	private static final int TILE = 16;
+	/// Quantize sampled texels so Dima's 1×1 skin cubes do not sparkle.
+	private static final int CELL = 4;
+	/// Nearby-block check while standing still. 5-tick rebuilds made the scales rustle.
+	private static final int SURROUNDINGS_CHECK_INTERVAL = 20;
 	private static final int[][] SAMPLE_OFFSETS = {
 			{0, -1, 0},
 			{0, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1},
@@ -61,7 +65,11 @@ final class CamouflageTextures {
 		BlockPos floor = entity.blockPosition().below();
 		boolean moving = Math.abs(entry.lastCamo - camo) > 0.02F;
 		boolean relocated = !floor.equals(entry.lastFloor);
-		if (!moving && !relocated && entity.tickCount % 5 != 0) {
+		boolean surroundingsChanged = false;
+		if (!moving && !relocated && entity.tickCount % SURROUNDINGS_CHECK_INTERVAL == 0) {
+			surroundingsChanged = sampleSignature(entity) != entry.lastSignature;
+		}
+		if (!moving && !relocated && !surroundingsChanged) {
 			return entry.id;
 		}
 
@@ -102,13 +110,26 @@ final class CamouflageTextures {
 				}
 
 				Sample sample = samples.get(((x / TILE) + (y / TILE) * tiles) % samples.size());
-				dest.setPixel(x, y, lerpOpaque(orig, sample.pixel(x, y), camo));
+				int sx = (x / CELL) * CELL;
+				int sy = (y / CELL) * CELL;
+				dest.setPixel(x, y, lerpOpaque(orig, sample.pixel(sx, sy), camo));
 			}
 		}
 
 		entry.texture.upload();
 		entry.lastCamo = camo;
 		entry.lastFloor = floor;
+		entry.lastSignature = sampleSignature(entity);
+	}
+
+	private static int sampleSignature(SilverleosEntity entity) {
+		int hash = 1;
+		BlockPos origin = entity.blockPosition();
+		for (int[] offset : SAMPLE_OFFSETS) {
+			BlockState state = entity.level().getBlockState(origin.offset(offset[0], offset[1], offset[2]));
+			hash = 31 * hash + state.hashCode();
+		}
+		return hash;
 	}
 
 	private static List<Sample> collectSamples(SilverleosEntity entity) {
@@ -222,6 +243,7 @@ final class CamouflageTextures {
 		final DynamicTexture texture;
 		float lastCamo = -1.0F;
 		BlockPos lastFloor = BlockPos.ZERO;
+		int lastSignature = 0;
 
 		Entry(Identifier id, DynamicTexture texture) {
 			this.id = id;

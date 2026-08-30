@@ -44,6 +44,7 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -161,6 +162,9 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 				this.openedWithSpit = false;
 			}
 			tickCamouflage();
+			if (this.hurtTime > 0) {
+				unstuckIfEmbedded();
+			}
 		}
 	}
 
@@ -168,6 +172,39 @@ public class SilverleosEntity extends PathfinderMob implements GeoEntity {
 	protected void actuallyHurt(ServerLevel level, DamageSource damageSource, float damageAmount) {
 		super.actuallyHurt(level, damageSource, damageAmount);
 		this.forceRevealTicks = REVEAL_AFTER_HIT_TICKS;
+		unstuckIfEmbedded();
+	}
+
+	@Override
+	public void knockback(double strength, double x, double z) {
+		// Hidden next to a wall: full knockback used to push the 1.2-wide box into the block.
+		if (getVisibility() < 0.5F) {
+			strength *= 0.35D;
+		}
+		super.knockback(strength, x, z);
+	}
+
+	/// Width 1.2 already overlapped adjacent walls; knockback then sank the mob inside.
+	/// After a hit, step out of any remaining block overlap.
+	private void unstuckIfEmbedded() {
+		if (this.level().noCollision(this)) {
+			return;
+		}
+		AABB box = getBoundingBox();
+		Vec3 pos = position();
+		double[] steps = {0.05D, 0.1D, 0.2D, 0.35D, 0.5D, 0.75D};
+		for (double step : steps) {
+			for (int dir = 0; dir < 8; dir++) {
+				double dx = Mth.cos(dir * Mth.PI / 4.0F) * step;
+				double dz = Mth.sin(dir * Mth.PI / 4.0F) * step;
+				if (this.level().noCollision(this, box.move(dx, 0.0D, dz))) {
+					setPos(pos.x + dx, pos.y, pos.z + dz);
+					Vec3 movement = getDeltaMovement();
+					setDeltaMovement(0.0D, movement.y, 0.0D);
+					return;
+				}
+			}
+		}
 	}
 
 	private void tickCamouflage() {
