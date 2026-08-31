@@ -25,8 +25,9 @@ remappedSrc/
 .settings/
 bin/
 
-# VS Code
+# VS Code / Cursor
 .vscode/
+.cursor/
 
 # macOS
 .DS_Store
@@ -36,11 +37,10 @@ bin/
 hs_err_pid*
 replay_pid*
 
-# Obsidian: заметки коммитим, локальное состояние UI — нет
-vault/.obsidian/workspace.json
-vault/.obsidian/workspace-mobile.json
-vault/.obsidian/cache/
-
-# Хранилище — это vault/. Конфиг в корне появляется, только если корень открыли
-# как vault по ошибке, и коммитить его не нужно.
+# Local notes (Obsidian). Stay on disk, not on GitHub.
+vault/
 /.obsidian/
+
+# Local Prism helper (instance name lives next to the script)
+tools/prism-instance.txt
+tools/sync-to-prism.ps1
