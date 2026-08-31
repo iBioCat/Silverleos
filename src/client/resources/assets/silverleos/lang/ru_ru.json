@@ -1,7 +1,7 @@
 {
-	"entity.silverleos.silverleos": "Чешуйник",
-	"entity.silverleos.silverleos_spit": "Плевок Чешуйника",
-	"item.silverleos.silverleos_spawn_egg": "Яйцо призыва Чешуйника",
-	"item.silverleos.silverleos_spit": "Плевок Чешуйника",
+	"entity.silverleos.silverleos": "Silverfishyr",
+	"entity.silverleos.silverleos_spit": "Плевок Silverfishyr",
+	"item.silverleos.silverleos_spawn_egg": "Яйцо призыва Silverfishyr",
+	"item.silverleos.silverleos_spit": "Плевок Silverfishyr",
 	"effect.silverleos.itch": "Чесотка"
 }
