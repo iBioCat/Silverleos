@@ -322,7 +322,7 @@ def main() -> None:
 	parser.add_argument("bbmodel", type=Path)
 	parser.add_argument("--geo", type=Path, required=True)
 	parser.add_argument("--png", type=Path, required=True)
-	parser.add_argument("--id", default="geometry.silverleos")
+	parser.add_argument("--id", default="geometry.silverfishyr")
 	args = parser.parse_args()
 	convert(args.bbmodel, args.geo, args.png, args.id)
 

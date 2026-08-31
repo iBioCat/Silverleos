@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:item/generated",
+	"textures": {
+		"layer0": "silverfishyr:item/silverfishyr_spawn_egg"
+	}
+}

@@ -7,7 +7,7 @@ version = project.version
 group = project.group
 
 base {
-	archivesName = 'silverleos'
+	archivesName = 'silverfishyr'
 }
 
 repositories {
@@ -25,7 +25,7 @@ loom {
 	splitEnvironmentSourceSets()
 
 	mods {
-		"silverleos" {
+		"silverfishyr" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
 		}
@@ -39,7 +39,7 @@ dependencies {
 
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// GeckoLib: animation/rendering engine used by the Silverleos entity.
+	// GeckoLib: animation/rendering engine used by the Silverfishyr entity.
 	implementation "com.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
 }
 

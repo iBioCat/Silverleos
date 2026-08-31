@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Собирает мод и упаковывает его в silverleos.mrpack для Prism Launcher.
+    Собирает мод и упаковывает его в silverfishyr.mrpack для Prism Launcher.
 
 .DESCRIPTION
     Пак самодостаточный: мод, Fabric API и GeckoLib лежат внутри, в overrides/mods.
@@ -45,7 +45,7 @@ try {
     $fapiVersion   = $props['fabric_api_version']
     $geckoVersion  = $props['geckolib_version']
 
-    Write-Host "Silverleos $modVersion  (Minecraft $mcVersion, Fabric Loader $loaderVersion)" -ForegroundColor Cyan
+    Write-Host "Silverfishyr $modVersion  (Minecraft $mcVersion, Fabric Loader $loaderVersion)" -ForegroundColor Cyan
 
     # --- сборка мода ---
     if (-not $SkipBuild) {
@@ -56,7 +56,7 @@ try {
         Write-Host "`n[1/4] Сборка пропущена (-SkipBuild)" -ForegroundColor DarkGray
     }
 
-    $modJar = Join-Path $root "build\libs\silverleos-$modVersion.jar"
+    $modJar = Join-Path $root "build\libs\silverfishyr-$modVersion.jar"
     if (-not (Test-Path $modJar)) { throw "Не найден собранный мод: $modJar" }
 
     # --- зависимости, с кешом чтобы не качать каждый раз ---
@@ -97,7 +97,7 @@ try {
     $modsDir = Join-Path $stage 'overrides\mods'
     New-Item -ItemType Directory -Force -Path $modsDir | Out-Null
 
-    Copy-Item $modJar (Join-Path $modsDir 'silverleos.jar')
+    Copy-Item $modJar (Join-Path $modsDir 'silverfishyr.jar')
     foreach ($dep in $deps) { Copy-Item $dep.Path (Join-Path $modsDir $dep.Name) }
 
     # files пустой намеренно: всё содержимое лежит в overrides, внешних загрузок нет
@@ -105,7 +105,7 @@ try {
         formatVersion = 1
         game          = 'minecraft'
         versionId     = $modVersion
-        name          = 'Silverleos'
+        name          = 'Silverfishyr'
         summary       = 'Ancient cave chameleon-like creature for ModJam 2026 - Echoes of the Past'
         files         = @()
         dependencies  = [ordered]@{
@@ -123,7 +123,7 @@ try {
 
     $distDir = Join-Path $root 'build\dist'
     New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-    $outFile = Join-Path $distDir 'silverleos.mrpack'
+    $outFile = Join-Path $distDir 'silverfishyr.mrpack'
     if (Test-Path $outFile) { Remove-Item $outFile -Force }
 
     # Пишем zip вручную: Compress-Archive может положить пути с обратными слешами,
@@ -147,7 +147,7 @@ try {
     $sizeMb = [math]::Round((Get-Item $outFile).Length / 1MB, 2)
     Write-Host "`nГотово: $outFile  ($sizeMb МБ)" -ForegroundColor Green
     Write-Host "Выпустить релиз:" -ForegroundColor Cyan
-    Write-Host "  gh release create v$modVersion `"$outFile`" --title `"Silverleos $modVersion`" --notes `"...`"" -ForegroundColor Gray
+    Write-Host "  gh release create v$modVersion `"$outFile`" --title `"Silverfishyr $modVersion`" --notes `"...`"" -ForegroundColor Gray
 }
 finally {
     Pop-Location

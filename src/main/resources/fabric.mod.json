@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"id": "silverleos",
+	"id": "silverfishyr",
 	"version": "${version}",
 	"name": "Silverfishyr",
 	"description": "Ancient cave chameleon-like creature (Silverfishyr) for ModJam 2026 - Echoes of the Past",
@@ -10,14 +10,14 @@
 	],
 	"contact": {},
 	"license": "MIT",
-	"icon": "assets/silverleos/icon.png",
+	"icon": "assets/silverfishyr/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"com.ibiocat.silverleos.Silverleos"
+			"com.ibiocat.silverfishyr.Silverfishyr"
 		],
 		"client": [
-			"com.ibiocat.silverleos.client.SilverleosClient"
+			"com.ibiocat.silverfishyr.client.SilverfishyrClient"
 		]
 	},
 	"depends": {

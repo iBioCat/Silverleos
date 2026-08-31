@@ -4,9 +4,7 @@ An ancient cave chameleon for **ModJam 2026 — Echoes of the Past**.
 
 It waits in the dark, blending into nearby stone. Get too close, bring a light, or hit it — and it drops the disguise, spits, then fights up close. The spit leaves an itch that slowly chips health.
 
-In-game the creature is **Silverfishyr**. The mod id stays `silverleos` (`/summon silverleos:silverleos`).
-
-A Fabric mod for Minecraft **26.1.2**, animated with **GeckoLib**.
+A Fabric mod for Minecraft **26.1.2**, animated with **GeckoLib**. Mod id: `silverfishyr`.
 
 ## Credits
 
@@ -32,7 +30,7 @@ A Fabric mod for Minecraft **26.1.2**, animated with **GeckoLib**.
 Rare spawn in caves (no sky light, lower half of the world). Or spawn it:
 
 ```
-/summon silverleos:silverleos
+/summon silverfishyr:silverfishyr
 ```
 
 A Prism pack with the mod, Fabric API, and GeckoLib is on the [latest GitHub release](https://github.com/iBioCat/Silverleos/releases/latest).
@@ -42,7 +40,7 @@ A Prism pack with the mod, Fabric API, and GeckoLib is on the [latest GitHub rel
 Java 25 does not need to be installed: the Gradle toolchain resolver downloads it.
 
 ```bash
-./gradlew build      # build/libs/silverleos-1.3.3.jar
+./gradlew build      # build/libs/silverfishyr-1.3.4.jar
 ./gradlew runClient
 ```
 
