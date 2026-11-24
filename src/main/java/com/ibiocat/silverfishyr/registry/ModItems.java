@@ -27,11 +27,27 @@ public final class ModItems {
 			new Item.Properties()
 	);
 
+	public static final Item IONIC_SPAWN_EGG = register(
+			"ionic_spawn_egg",
+			SpawnEggItem::new,
+			new Item.Properties().spawnEgg(ModEntities.IONIC)
+	);
+
+	public static final Item HOLLYPHANT_SPAWN_EGG = register(
+			"hollyphant_spawn_egg",
+			SpawnEggItem::new,
+			new Item.Properties().spawnEgg(ModEntities.HOLLYPHANT)
+	);
+
 	private ModItems() {}
 
 	public static void initialize() {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS)
-				.register(tab -> tab.accept(SILVERFISHYR_SPAWN_EGG));
+				.register(tab -> {
+					tab.accept(SILVERFISHYR_SPAWN_EGG);
+					tab.accept(IONIC_SPAWN_EGG);
+					tab.accept(HOLLYPHANT_SPAWN_EGG);
+				});
 	}
 
 	private static Item register(String name, Function<Item.Properties, Item> factory, Item.Properties properties) {

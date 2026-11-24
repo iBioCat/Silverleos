@@ -1,7 +1,11 @@
 {
 	"entity.silverfishyr.silverfishyr": "Silverfishyr",
 	"entity.silverfishyr.silverfishyr_spit": "Silverfishyr Spit",
+	"entity.silverfishyr.ionic": "Ionic",
+	"entity.silverfishyr.hollyphant": "Hollyphant",
 	"item.silverfishyr.silverfishyr_spawn_egg": "Silverfishyr Spawn Egg",
 	"item.silverfishyr.silverfishyr_spit": "Silverfishyr Spit",
+	"item.silverfishyr.ionic_spawn_egg": "Ionic Spawn Egg",
+	"item.silverfishyr.hollyphant_spawn_egg": "Hollyphant Spawn Egg",
 	"effect.silverfishyr.itch": "Itch"
 }

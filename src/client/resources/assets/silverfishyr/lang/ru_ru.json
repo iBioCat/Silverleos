@@ -1,7 +1,11 @@
 {
 	"entity.silverfishyr.silverfishyr": "Silverfishyr",
 	"entity.silverfishyr.silverfishyr_spit": "Плевок Silverfishyr",
+	"entity.silverfishyr.ionic": "Ионик",
+	"entity.silverfishyr.hollyphant": "Святослоник",
 	"item.silverfishyr.silverfishyr_spawn_egg": "Яйцо призыва Silverfishyr",
 	"item.silverfishyr.silverfishyr_spit": "Плевок Silverfishyr",
+	"item.silverfishyr.ionic_spawn_egg": "Яйцо призыва Ионика",
+	"item.silverfishyr.hollyphant_spawn_egg": "Яйцо призыва Святослоника",
 	"effect.silverfishyr.itch": "Чесотка"
 }

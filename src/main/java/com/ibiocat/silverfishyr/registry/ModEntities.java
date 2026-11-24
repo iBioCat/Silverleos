@@ -1,6 +1,8 @@
 package com.ibiocat.silverfishyr.registry;
 
 import com.ibiocat.silverfishyr.Silverfishyr;
+import com.ibiocat.silverfishyr.entity.HollyphantEntity;
+import com.ibiocat.silverfishyr.entity.IonicEntity;
 import com.ibiocat.silverfishyr.entity.SilverfishyrEntity;
 import com.ibiocat.silverfishyr.entity.SilverfishyrSpit;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -50,9 +52,41 @@ public final class ModEntities {
 					.build(SILVERFISHYR_SPIT_KEY)
 	);
 
+	/// Ionic (Ионик): neutral floating gas creature. CREATURE, not MONSTER — it ignores
+	/// the player until provoked, so it should not eat the hostile spawn cap.
+	public static final ResourceKey<EntityType<?>> IONIC_KEY =
+			ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id("ionic"));
+
+	public static final EntityType<IonicEntity> IONIC = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE,
+			IONIC_KEY,
+			EntityType.Builder.<IonicEntity>of(IonicEntity::new, MobCategory.CREATURE)
+					.sized(0.9f, 1.8f)
+					.eyeHeight(1.5f)
+					.clientTrackingRange(10)
+					.build(IONIC_KEY)
+	);
+
+	/// Hollyphant (Святослоник): neutral floating holy elephant.
+	public static final ResourceKey<EntityType<?>> HOLLYPHANT_KEY =
+			ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id("hollyphant"));
+
+	public static final EntityType<HollyphantEntity> HOLLYPHANT = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE,
+			HOLLYPHANT_KEY,
+			EntityType.Builder.<HollyphantEntity>of(HollyphantEntity::new, MobCategory.CREATURE)
+					.sized(1.4f, 1.6f)
+					.eyeHeight(1.3f)
+					.clientTrackingRange(10)
+					.build(HOLLYPHANT_KEY)
+	);
+
 	private ModEntities() {}
 
 	public static void initialize() {
 		FabricDefaultAttributeRegistry.register(SILVERFISHYR, SilverfishyrEntity.createAttributes());
+		// Floating mobs are null-safe in air only if the attribute set includes flight.
+		FabricDefaultAttributeRegistry.register(IONIC, IonicEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(HOLLYPHANT, HollyphantEntity.createAttributes());
 	}
 }
