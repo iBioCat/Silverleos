@@ -39,8 +39,12 @@ replay_pid*
 
 # Local notes (Obsidian). Stay on disk, not on GitHub.
 vault/
+Silverleos/
 /.obsidian/
 
 # Local Prism helper (instance name lives next to the script)
 tools/prism-instance.txt
 tools/sync-to-prism.ps1
+
+# Local toolchain: JDK, MinGit, Gradle cache, patched jdk.zipfs. Never in git.
+.toolchain/
