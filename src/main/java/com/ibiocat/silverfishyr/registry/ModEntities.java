@@ -60,7 +60,13 @@ public final class ModEntities {
 	public static final EntityType<IonicEntity> IONIC = Registry.register(
 			BuiltInRegistries.ENTITY_TYPE,
 			IONIC_KEY,
-			EntityType.Builder.<IonicEntity>of(IonicEntity::new, MobCategory.CREATURE)
+			FabricEntityType.Builder.createMob(
+							IonicEntity::new,
+							MobCategory.CREATURE,
+							mob -> mob.spawnPlacement(
+									SpawnPlacementTypes.ON_GROUND,
+									Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+									IonicEntity::checkIonicSpawnRules))
 					.sized(0.9f, 1.8f)
 					.eyeHeight(1.5f)
 					.clientTrackingRange(10)
@@ -74,7 +80,15 @@ public final class ModEntities {
 	public static final EntityType<HollyphantEntity> HOLLYPHANT = Registry.register(
 			BuiltInRegistries.ENTITY_TYPE,
 			HOLLYPHANT_KEY,
-			EntityType.Builder.<HollyphantEntity>of(HollyphantEntity::new, MobCategory.CREATURE)
+			// CREATURE for the same reason as the Ionic: a neutral hovering mob should not
+			// eat the hostile spawn cap. Daytime and crowd checks live in the spawn rules.
+			FabricEntityType.Builder.createMob(
+							HollyphantEntity::new,
+							MobCategory.CREATURE,
+							mob -> mob.spawnPlacement(
+									SpawnPlacementTypes.ON_GROUND,
+									Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+									HollyphantEntity::checkHollyphantSpawnRules))
 					.sized(1.4f, 1.6f)
 					.eyeHeight(1.3f)
 					.clientTrackingRange(10)

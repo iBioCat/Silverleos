@@ -31,7 +31,8 @@ import net.minecraft.world.level.Level;
 public abstract class AbstractFloatingMob extends PathfinderMob implements GeoEntity {
 	private static final RawAnimation IDLE_ANIM = RawAnimation.begin().thenLoop("idle");
 	private static final RawAnimation WALK_ANIM = RawAnimation.begin().thenLoop("walk");
-	private static final RawAnimation ATTACK_ANIM = RawAnimation.begin().thenPlay("attack");
+	/// Shared so a subclass can play the same clip through its own triggerable controller.
+	protected static final RawAnimation ATTACK_ANIM = RawAnimation.begin().thenPlay("attack");
 	private static final RawAnimation DEATH_ANIM = RawAnimation.begin().thenPlayAndHold("death");
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);

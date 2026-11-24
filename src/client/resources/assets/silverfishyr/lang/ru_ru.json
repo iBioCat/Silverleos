@@ -7,5 +7,9 @@
 	"item.silverfishyr.silverfishyr_spit": "Плевок Silverfishyr",
 	"item.silverfishyr.ionic_spawn_egg": "Яйцо призыва Ионика",
 	"item.silverfishyr.hollyphant_spawn_egg": "Яйцо призыва Святослоника",
-	"effect.silverfishyr.itch": "Чесотка"
+	"effect.silverfishyr.itch": "Чесотка",
+	"effect.silverfishyr.suffocation": "Удушье",
+	"effect.silverfishyr.venom": "Яд",
+	"effect.silverfishyr.corrosion": "Коррозия",
+	"effect.silverfishyr.uplift": "Подъём"
 }

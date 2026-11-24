@@ -7,7 +7,9 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.biome.Biomes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,14 +36,58 @@ public class Silverfishyr implements ModInitializer {
 		LOGGER.info("Silverfishyr stirs in the deep dark...");
 	}
 
-	/// Rare solitary cave spawn. Weight 5 is in the witch/enderman ballpark.
-	/// Mountain peaks (Y > 300) are a separate pass.
+	/// Rare solitary cave spawn for the Silverfishyr, the Ionic's two-tier home
+	/// (always on a swamp, a rare sight anywhere else) and the Hollyphant's daytime
+	/// mountains, flower forests and jungles.
 	private static void registerSpawns() {
 		BiomeModifications.addSpawn(
 				BiomeSelectors.foundInOverworld(),
 				MobCategory.MONSTER,
 				ModEntities.SILVERFISHYR,
 				5,
+				1,
+				1);
+
+		// Canon: the swamp is where an Ionic is guaranteed, everywhere else it is rare.
+		BiomeModifications.addSpawn(
+				BiomeSelectors.includeByKey(Biomes.SWAMP, Biomes.MANGROVE_SWAMP),
+				MobCategory.CREATURE,
+				ModEntities.IONIC,
+				20,
+				1,
+				2);
+		// Caves, mountains and forests share this one entry: the biome list cannot tell a
+		// cave from the surface, so the spawn rules in IonicEntity do the light and space work.
+		BiomeModifications.addSpawn(
+				BiomeSelectors.foundInOverworld().and(
+						BiomeSelectors.excludeByKey(Biomes.SWAMP, Biomes.MANGROVE_SWAMP)),
+				MobCategory.CREATURE,
+				ModEntities.IONIC,
+				2,
+				1,
+				2);
+
+		// Canon: "в Горах часто, в пестрых лесах, в Джунглях". The day and density checks
+		// live in HollyphantEntity, so all three entries can share the same rules.
+		BiomeModifications.addSpawn(
+				BiomeSelectors.tag(BiomeTags.IS_MOUNTAIN),
+				MobCategory.CREATURE,
+				ModEntities.HOLLYPHANT,
+				10,
+				1,
+				1);
+		BiomeModifications.addSpawn(
+				BiomeSelectors.includeByKey(Biomes.FLOWER_FOREST),
+				MobCategory.CREATURE,
+				ModEntities.HOLLYPHANT,
+				6,
+				1,
+				1);
+		BiomeModifications.addSpawn(
+				BiomeSelectors.tag(BiomeTags.IS_JUNGLE),
+				MobCategory.CREATURE,
+				ModEntities.HOLLYPHANT,
+				6,
 				1,
 				1);
 	}

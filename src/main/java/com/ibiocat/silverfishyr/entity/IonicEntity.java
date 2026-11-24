@@ -1,20 +1,77 @@
 package com.ibiocat.silverfishyr.entity;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 
-/// Ionic (Ионик) — neutral floating gas creature.
+import java.util.EnumSet;
+
+/// Ionic (Ионик) — a floating gas creature, neutral until provoked.
 ///
-/// Design doc: hovers on its own, ignores the player until hit, then brings a gas
-/// cloud that applies suffocation, venom or corrosion depending on its colour.
-/// Stage 1 (this class) is the shell: it exists, floats, animates and can be
-/// spawned. The gas cloud and the three debuffs are the next step.
+/// Canon: hovers on its own and ignores the player; hit it and it follows and lets out a
+/// cloud that reaches 15 blocks and applies the debuff of its own gas — suffocation,
+/// venom or corrosion. No melee at all, so the cloud *is* the attack: stay out of range
+/// or break line of sight and it can only hover at you.
+///
+/// The colour is the warning. Variant lives in synched data and in the save, so it is the
+/// same creature on every client and after a reload; the renderer picks the texture from
+/// it (see `IonicVariant`).
 public class IonicEntity extends AbstractFloatingMob {
+	private static final EntityDataAccessor<Integer> DATA_VARIANT =
+			SynchedEntityData.defineId(IonicEntity.class, EntityDataSerializers.INT);
+
+	/// Canon: "дальность облака — 15 блоков".
+	private static final double CLOUD_RANGE = 15.0D;
+	/// The cloud hangs around whoever it caught, not just the one it aimed at.
+	private static final double CLOUD_RADIUS = 3.5D;
+	private static final int CLOUD_DURATION_TICKS = 100;
+	/// Breathing room between clouds, so a single Ionic cannot chain-lock a fight.
+	private static final int CLOUD_COOLDOWN_TICKS = 60;
+	private static final int CLOUD_WINDUP_TICKS = 10;
+	/// Canon: "не более одного-двух на площадь 2х2 чанка".
+	private static final int MAX_PER_AREA = 2;
+	private static final double AREA_RADIUS = 16.0D;
+	/// Canon: "факела не дают Ионику спавниться".
+	private static final int TORCH_LIGHT = 8;
+	private static final int AMBIENT_PARTICLE_INTERVAL = 4;
+	private static final float PROJECTILE_DAMAGE_MULTIPLIER = 0.5F;
+
+	private int cloudCooldown;
+
 	public IonicEntity(EntityType<? extends IonicEntity> entityType, Level level) {
 		super(entityType, level);
+		this.setVariant(IonicVariant.values()[this.random.nextInt(IonicVariant.values().length)]);
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
@@ -24,5 +81,218 @@ public class IonicEntity extends AbstractFloatingMob {
 				.add(Attributes.MOVEMENT_SPEED, 0.25D)
 				.add(Attributes.FOLLOW_RANGE, 16.0D)
 				.add(Attributes.FLYING_SPEED, 0.4D);
+	}
+
+	/// Natural spawn: caves, mountains and forests, but torches and crowds keep it away.
+	/// Eggs and `/summon` skip the checks so it can still be placed anywhere for testing.
+	public static boolean checkIonicSpawnRules(
+			EntityType<IonicEntity> type,
+			ServerLevelAccessor level,
+			EntitySpawnReason reason,
+			BlockPos pos,
+			RandomSource random) {
+		if (reason != EntitySpawnReason.NATURAL && reason != EntitySpawnReason.CHUNK_GENERATION) {
+			return Mob.checkMobSpawnRules(type, level, reason, pos, random);
+		}
+		if (level.getDifficulty() == Difficulty.PEACEFUL) {
+			return false;
+		}
+		// A torch within reach is enough to make the air stop being gas.
+		if (level.getBrightness(LightLayer.BLOCK, pos) >= TORCH_LIGHT) {
+			return false;
+		}
+		// Counting loaded entities is only safe once the chunk is live, not during gen.
+		if (reason == EntitySpawnReason.NATURAL && countNearby(level, pos) >= MAX_PER_AREA) {
+			return false;
+		}
+		return Mob.checkMobSpawnRules(type, level, reason, pos, random);
+	}
+
+	@Override
+	public int getMaxSpawnClusterSize() {
+		return MAX_PER_AREA;
+	}
+
+	private static int countNearby(ServerLevelAccessor level, BlockPos pos) {
+		AABB area = new AABB(pos).inflate(AREA_RADIUS);
+		return level.getLevel().getEntitiesOfClass(IonicEntity.class, area).size();
+	}
+
+	@Override
+	protected void registerGoals() {
+		// Priorities are spelled out instead of calling super, because the gas cloud has to
+		// sit above wandering: an angry Ionic follows, it does not drift off mid-fight.
+		this.goalSelector.addGoal(0, new FloatGoal(this));
+		this.goalSelector.addGoal(1, new GasCloudGoal());
+		this.goalSelector.addGoal(2, new WaterAvoidingRandomFlyingGoal(this, 1.0D));
+		this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
+		this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+		// Neutral by design: the only way to become a target is to hit it first.
+		this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+	}
+
+	@Override
+	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		super.defineSynchedData(builder);
+		builder.define(DATA_VARIANT, IonicVariant.SUFFOCATION.ordinal());
+	}
+
+	@Override
+	protected void addAdditionalSaveData(ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		output.putInt("Variant", this.getVariant().ordinal());
+	}
+
+	@Override
+	protected void readAdditionalSaveData(ValueInput input) {
+		super.readAdditionalSaveData(input);
+		this.setVariant(IonicVariant.byId(input.getIntOr("Variant", 0)));
+	}
+
+	public IonicVariant getVariant() {
+		return IonicVariant.byId(this.entityData.get(DATA_VARIANT));
+	}
+
+	private void setVariant(IonicVariant variant) {
+		this.entityData.set(DATA_VARIANT, variant.ordinal());
+	}
+
+	/// Arrows and other projectiles mostly pass through gas. Canon: reduced damage from
+	/// ranged attacks, so the bow is a bad answer and the sword is the right one.
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+		if (source.is(DamageTypeTags.IS_PROJECTILE)) {
+			amount *= PROJECTILE_DAMAGE_MULTIPLIER;
+		}
+		return super.hurtServer(level, source, amount);
+	}
+
+	@Override
+	public SoundEvent getAmbientSound() {
+		return SoundEvents.BREEZE_IDLE_AIR;
+	}
+
+	@Override
+	protected SoundEvent getHurtSound(DamageSource source) {
+		return SoundEvents.BREEZE_HURT;
+	}
+
+	@Override
+	protected SoundEvent getDeathSound() {
+		return SoundEvents.BREEZE_DEATH;
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (this.tickCount % AMBIENT_PARTICLE_INTERVAL == 0 && this.level() instanceof ServerLevel serverLevel) {
+			// A faint haze that betrays the colour before the cloud does.
+			serverLevel.sendParticles(
+					new DustParticleOptions(this.getVariant().color(), 1.2F),
+					this.getRandomX(0.7D),
+					this.getY(0.6D),
+					this.getRandomZ(0.7D),
+					1,
+					0.0D,
+					0.01D,
+					0.0D,
+					0.0D);
+		}
+	}
+
+	/// Lets the cloud out at [target] and everyone standing close enough to breathe it.
+	private void releaseGasCloud(LivingEntity target) {
+		if (!(this.level() instanceof ServerLevel serverLevel)) {
+			return;
+		}
+		IonicVariant gas = this.getVariant();
+		AABB area = target.getBoundingBox().inflate(CLOUD_RADIUS, 2.0D, CLOUD_RADIUS);
+		for (Player nearby : serverLevel.getEntitiesOfClass(Player.class, area)) {
+			nearby.addEffect(new MobEffectInstance(gas.effect(), CLOUD_DURATION_TICKS, 0, false, true, true));
+		}
+		// A mob can be the attacker too, and then it is not in the player list above.
+		if (!(target instanceof Player)) {
+			target.addEffect(new MobEffectInstance(gas.effect(), CLOUD_DURATION_TICKS, 0, false, true, true));
+		}
+
+		double x = target.getX();
+		double y = target.getY() + target.getBbHeight() * 0.5D;
+		double z = target.getZ();
+		// Dust reads as a coloured cloud; ENTITY_EFFECT adds the swirl of a debuff, which is
+		// exactly the "сборище загогулин дебаффов" look the design doc asks for.
+		serverLevel.sendParticles(
+				new DustParticleOptions(gas.color(), 1.8F),
+				x, y, z,
+				26,
+				CLOUD_RADIUS * 0.55D, CLOUD_RADIUS * 0.35D, CLOUD_RADIUS * 0.55D,
+				0.02D);
+		serverLevel.sendParticles(
+				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, gas.color()),
+				x, y, z,
+				10,
+				0.6D, 0.5D, 0.6D,
+				0.0D);
+		this.playSound(SoundEvents.BREEZE_SHOOT, 1.2F, 0.6F);
+	}
+
+	/// Follows whoever hit it and lets out a cloud whenever the target is inside its reach.
+	/// There is no melee branch on purpose: if the player stays away, nothing happens.
+	private class GasCloudGoal extends Goal {
+		private int tick;
+
+		GasCloudGoal() {
+			this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+		}
+
+		@Override
+		public boolean canUse() {
+			LivingEntity target = IonicEntity.this.getTarget();
+			return target != null && target.isAlive();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			LivingEntity target = IonicEntity.this.getTarget();
+			// Walk away far enough and the Ionic loses interest instead of trailing forever.
+			return target != null && target.isAlive()
+					&& IonicEntity.this.distanceToSqr(target) <= 32.0D * 32.0D;
+		}
+
+		@Override
+		public void start() {
+			this.tick = CLOUD_WINDUP_TICKS;
+		}
+
+		@Override
+		public void stop() {
+			IonicEntity.this.getNavigation().stop();
+			IonicEntity.this.setTarget(null);
+			IonicEntity.this.cloudCooldown = 0;
+		}
+
+		@Override
+		public void tick() {
+			LivingEntity target = IonicEntity.this.getTarget();
+			if (target == null) {
+				return;
+			}
+			IonicEntity.this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+			IonicEntity.this.getNavigation().moveTo(target, 1.0D);
+
+			if (IonicEntity.this.cloudCooldown > 0) {
+				IonicEntity.this.cloudCooldown--;
+				return;
+			}
+			if (this.tick > 0) {
+				this.tick--;
+				return;
+			}
+			// Breathing room, but only through open air — gas does not seep through walls.
+			if (IonicEntity.this.distanceTo(target) <= CLOUD_RANGE && IonicEntity.this.hasLineOfSight(target)) {
+				IonicEntity.this.releaseGasCloud(target);
+				IonicEntity.this.cloudCooldown = CLOUD_COOLDOWN_TICKS;
+				this.tick = CLOUD_WINDUP_TICKS;
+			}
+		}
 	}
 }

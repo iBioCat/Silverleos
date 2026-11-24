@@ -7,5 +7,9 @@
 	"item.silverfishyr.silverfishyr_spit": "Silverfishyr Spit",
 	"item.silverfishyr.ionic_spawn_egg": "Ionic Spawn Egg",
 	"item.silverfishyr.hollyphant_spawn_egg": "Hollyphant Spawn Egg",
-	"effect.silverfishyr.itch": "Itch"
+	"effect.silverfishyr.itch": "Itch",
+	"effect.silverfishyr.suffocation": "Suffocation",
+	"effect.silverfishyr.venom": "Venom",
+	"effect.silverfishyr.corrosion": "Corrosion",
+	"effect.silverfishyr.uplift": "Uplift"
 }
