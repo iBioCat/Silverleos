@@ -2,7 +2,9 @@ package com.ibiocat.silverfishyr.client.render;
 
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
 import com.ibiocat.silverfishyr.entity.IonicEntity;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 
@@ -27,5 +29,16 @@ public class IonicRenderer extends GeoEntityRenderer<IonicEntity, LivingEntityRe
 		if (renderState instanceof GeoRenderState geoState) {
 			geoState.addGeckolibData(IonicGeoModel.VARIANT, animatable.getVariant().ordinal());
 		}
+	}
+
+	@Override
+	public void adjustRenderPose(RenderPassInfo<LivingEntityRenderState> pass) {
+		super.adjustRenderPose(pass);
+		// Dima's Ionic faces +Z: the arms and the feet stick out forward, the tail leans back.
+		// GeckoLib treats -Z as forward (same grab as the Silverfishyr geo facing -X), so the
+		// silhouette was right but the mob drifted tail-first. 180° turns the face into the
+		// direction of travel; a rigid turn cannot break the walk pose, which is authored
+		// relative to the model's own front.
+		pass.poseStack().mulPose(Axis.YP.rotationDegrees(180.0F));
 	}
 }
