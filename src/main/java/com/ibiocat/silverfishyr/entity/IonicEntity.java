@@ -2,7 +2,6 @@ package com.ibiocat.silverfishyr.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -186,16 +185,17 @@ public class IonicEntity extends AbstractFloatingMob {
 	public void tick() {
 		super.tick();
 		if (this.tickCount % AMBIENT_PARTICLE_INTERVAL == 0 && this.level() instanceof ServerLevel serverLevel) {
-			// A faint haze that betrays the colour before the cloud does.
+			// Debuff swirls, the same ones a potion paints around its victim: they betray
+			// the gas colour before the cloud does, and they read as "poisoned air".
 			serverLevel.sendParticles(
-					new DustParticleOptions(this.getVariant().color(), 1.2F),
-					this.getRandomX(0.7D),
-					this.getY(0.6D),
-					this.getRandomZ(0.7D),
+					ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, this.getVariant().color()),
+					this.getX() + (this.getRandom().nextDouble() - 0.5D) * 1.2D,
+					this.getY(0.8D),
+					this.getZ() + (this.getRandom().nextDouble() - 0.5D) * 1.2D,
 					1,
-					0.0D,
-					0.01D,
-					0.0D,
+					0.25D,
+					0.2D,
+					0.25D,
 					0.0D);
 		}
 	}
@@ -218,19 +218,13 @@ public class IonicEntity extends AbstractFloatingMob {
 		double x = target.getX();
 		double y = target.getY() + target.getBbHeight() * 0.5D;
 		double z = target.getZ();
-		// Dust reads as a coloured cloud; ENTITY_EFFECT adds the swirl of a debuff, which is
-		// exactly the "сборище загогулин дебаффов" look the design doc asks for.
-		serverLevel.sendParticles(
-				new DustParticleOptions(gas.color(), 1.8F),
-				x, y, z,
-				26,
-				CLOUD_RADIUS * 0.55D, CLOUD_RADIUS * 0.35D, CLOUD_RADIUS * 0.55D,
-				0.02D);
+		// A crowd of debuff swirls, the design doc's "сборище загогулин": the same sprite
+		// potions use, tinted with the gas colour so the variant stays readable.
 		serverLevel.sendParticles(
 				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, gas.color()),
 				x, y, z,
-				10,
-				0.6D, 0.5D, 0.6D,
+				30,
+				CLOUD_RADIUS * 0.55D, CLOUD_RADIUS * 0.35D, CLOUD_RADIUS * 0.55D,
 				0.0D);
 		this.playSound(SoundEvents.BREEZE_SHOOT, 1.2F, 0.6F);
 	}
