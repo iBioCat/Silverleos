@@ -12,6 +12,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
@@ -149,8 +150,9 @@ public class HollyphantEntity extends AbstractFloatingMob {
 		super.tick();
 		if (this.tickCount % AMBIENT_PARTICLE_INTERVAL == 0 && this.level() instanceof ServerLevel serverLevel) {
 			// A few gold sparks: the colour that is about to be wrapped around the player.
+			// ARGB, not the bare colour: ColourParticleOption carries an alpha channel.
 			serverLevel.sendParticles(
-					ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, UpliftEffect.COLOR),
+					ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, ARGB.opaque(UpliftEffect.COLOR)),
 					this.getRandomX(0.8D),
 					this.getY(0.9D),
 					this.getRandomZ(0.8D),

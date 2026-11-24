@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
@@ -64,6 +65,8 @@ public class IonicEntity extends AbstractFloatingMob {
 	/// Canon: "факела не дают Ионику спавниться".
 	private static final int TORCH_LIGHT = 8;
 	private static final int AMBIENT_PARTICLE_INTERVAL = 4;
+	/// One swirl reads as a spark; a dozen hanging around the body read as gas.
+	private static final int AMBIENT_PARTICLE_COUNT = 2;
 	/// The gas is faintly luminous, so the air around it is lit even when nothing else is:
 	/// `12` is a strong glow that still gets eaten by a cave's darkness a dozen blocks out.
 	private static final int LIGHT_EMISSION = 12;
@@ -193,19 +196,27 @@ public class IonicEntity extends AbstractFloatingMob {
 	public void tick() {
 		super.tick();
 		if (this.tickCount % AMBIENT_PARTICLE_INTERVAL == 0 && this.level() instanceof ServerLevel serverLevel) {
-			// Debuff swirls, the same ones a potion paints around its victim: they betray
-			// the gas colour before the cloud does, and they read as "poisoned air".
-			serverLevel.sendParticles(
-					ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, this.getVariant().color()),
-					this.getX() + (this.getRandom().nextDouble() - 0.5D) * 1.2D,
-					this.getY(0.8D),
-					this.getZ() + (this.getRandom().nextDouble() - 0.5D) * 1.2D,
-					1,
-					0.25D,
-					0.2D,
-					0.25D,
-					0.0D);
+			this.emitAmbientGas(serverLevel);
 		}
+	}
+
+	/// Debuff swirls, the same ones a potion paints around its victim: they betray the gas
+	/// colour before the cloud does, and they read as "poisoned air".
+	///
+	/// The colour goes in as ARGB — [ColorParticleOption] reads the alpha channel, while
+	/// [IonicVariant#color] is a bare `0xRRGGBB`. Without [ARGB#opaque] every swirl was
+	/// fully transparent, which is exactly why the gas used to be invisible.
+	private void emitAmbientGas(ServerLevel serverLevel) {
+		serverLevel.sendParticles(
+				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, ARGB.opaque(this.getVariant().color())),
+				this.getX(),
+				this.getY(0.8D),
+				this.getZ(),
+				AMBIENT_PARTICLE_COUNT,
+				0.45D,
+				0.35D,
+				0.45D,
+				0.0D);
 	}
 
 	/// Lets the cloud out at [target] and everyone standing close enough to breathe it.
@@ -229,7 +240,7 @@ public class IonicEntity extends AbstractFloatingMob {
 		// A crowd of debuff swirls, the design doc's "сборище загогулин": the same sprite
 		// potions use, tinted with the gas colour so the variant stays readable.
 		serverLevel.sendParticles(
-				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, gas.color()),
+				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, ARGB.opaque(gas.color())),
 				x, y, z,
 				30,
 				CLOUD_RADIUS * 0.55D, CLOUD_RADIUS * 0.35D, CLOUD_RADIUS * 0.55D,

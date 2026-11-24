@@ -3,6 +3,7 @@ package com.ibiocat.silverfishyr.effect;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -48,8 +49,9 @@ public class UpliftEffect extends MobEffect {
 	public boolean applyEffectTick(ServerLevel level, LivingEntity entity, int amplifier) {
 		// The doc asks for "золотые загогулины" around the lifted player; the effect's own
 		// particles are one pixel each, so the cloud is drawn explicitly.
+		// ARGB, not the bare colour: ColourParticleOption carries an alpha channel.
 		level.sendParticles(
-				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, COLOR),
+				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, ARGB.opaque(COLOR)),
 				entity.getX(),
 				entity.getY() + entity.getBbHeight() * 0.5D,
 				entity.getZ(),

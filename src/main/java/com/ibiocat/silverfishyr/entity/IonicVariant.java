@@ -30,6 +30,9 @@ public enum IonicVariant {
 	}
 
 	/// Tint used for this gas's particles, so ambient haze matches the debuff colour.
+	///
+	/// `0xRRGGBB`, the same form [MobEffect] wants for its icon: a particle colour needs
+	/// the alpha byte on top, so hand it to `ARGB#opaque` before creating the particle.
 	public int color() {
 		return this.color;
 	}
