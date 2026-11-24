@@ -64,6 +64,9 @@ public class IonicEntity extends AbstractFloatingMob {
 	/// Canon: "факела не дают Ионику спавниться".
 	private static final int TORCH_LIGHT = 8;
 	private static final int AMBIENT_PARTICLE_INTERVAL = 4;
+	/// The gas is faintly luminous, so the air around it is lit even when nothing else is:
+	/// `12` is a strong glow that still gets eaten by a cave's darkness a dozen blocks out.
+	private static final int LIGHT_EMISSION = 12;
 	private static final float PROJECTILE_DAMAGE_MULTIPLIER = 0.5F;
 
 	private int cloudCooldown;
@@ -80,6 +83,11 @@ public class IonicEntity extends AbstractFloatingMob {
 				.add(Attributes.MOVEMENT_SPEED, 0.25D)
 				.add(Attributes.FOLLOW_RANGE, 16.0D)
 				.add(Attributes.FLYING_SPEED, 0.4D);
+	}
+
+	@Override
+	protected int lightEmission() {
+		return LIGHT_EMISSION;
 	}
 
 	/// Natural spawn: caves, mountains and forests, but torches and crowds keep it away.

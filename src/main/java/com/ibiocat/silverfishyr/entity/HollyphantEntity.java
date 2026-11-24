@@ -59,6 +59,9 @@ public class HollyphantEntity extends AbstractFloatingMob {
 	/// Canon: the drop is "много опыта"; with loot frozen this is the whole reward.
 	private static final int XP_REWARD = 20;
 	private static final int AMBIENT_PARTICLE_INTERVAL = 10;
+	/// Canon calls it a holy beast, and the halo should read as daylight: `15` is the maximum a
+	/// light source can give, so the ground around it is lit like a torch would light it.
+	private static final int LIGHT_EMISSION = 15;
 
 	public HollyphantEntity(EntityType<? extends HollyphantEntity> entityType, Level level) {
 		super(entityType, level);
@@ -71,6 +74,11 @@ public class HollyphantEntity extends AbstractFloatingMob {
 				.add(Attributes.MOVEMENT_SPEED, 0.45D)
 				.add(Attributes.FOLLOW_RANGE, 16.0D)
 				.add(Attributes.FLYING_SPEED, 0.5D);
+	}
+
+	@Override
+	protected int lightEmission() {
+		return LIGHT_EMISSION;
 	}
 
 	/// Natural spawn: daytime on the surface of the mountains, flower forests and jungles.
