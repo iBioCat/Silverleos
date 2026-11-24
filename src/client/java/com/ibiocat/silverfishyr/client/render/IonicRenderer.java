@@ -15,6 +15,8 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 public class IonicRenderer extends GeoEntityRenderer<IonicEntity, LivingEntityRenderState> {
 	public IonicRenderer(EntityRendererProvider.Context context) {
 		super(context, new IonicGeoModel());
+		// A gas cloud that glows: the whole skin goes emissive, no mask to draw per variant.
+		this.withRenderLayer(new FullBodyGlowLayer<>(this));
 	}
 
 	@Override

@@ -16,5 +16,8 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 public class HollyphantRenderer extends GeoEntityRenderer<HollyphantEntity, LivingEntityRenderState> {
 	public HollyphantRenderer(EntityRendererProvider.Context context) {
 		super(context, new DefaultedEntityGeoModel<>(Silverfishyr.id("hollyphant")));
+		// The holy elephant is light itself, not a mob with glowing eyes, so the whole
+		// silhouette is emissive — no hand-drawn mask to keep in sync with the skin.
+		this.withRenderLayer(new FullBodyGlowLayer<>(this));
 	}
 }
