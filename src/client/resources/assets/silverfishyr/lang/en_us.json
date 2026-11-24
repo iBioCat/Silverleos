@@ -11,5 +11,11 @@
 	"effect.silverfishyr.suffocation": "Suffocation",
 	"effect.silverfishyr.venom": "Venom",
 	"effect.silverfishyr.corrosion": "Corrosion",
-	"effect.silverfishyr.uplift": "Uplift"
+	"effect.silverfishyr.uplift": "Uplift",
+	"key.silverfishyr.screenshot": "Screenshot to site",
+	"silverfishyr.shots.sent": "Screenshot uploaded · copy %s",
+	"silverfishyr.shots.busy": "The previous screenshot is still uploading",
+	"silverfishyr.shots.offline": "Site did not answer, frame kept on disk: %s",
+	"silverfishyr.shots.rejected": "Site refused (%s), frame kept on disk: %s",
+	"silverfishyr.shots.failed": "Could not grab the frame: %s"
 }

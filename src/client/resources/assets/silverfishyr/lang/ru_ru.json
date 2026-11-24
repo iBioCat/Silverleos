@@ -11,5 +11,11 @@
 	"effect.silverfishyr.suffocation": "Удушье",
 	"effect.silverfishyr.venom": "Яд",
 	"effect.silverfishyr.corrosion": "Коррозия",
-	"effect.silverfishyr.uplift": "Подъём"
+	"effect.silverfishyr.uplift": "Подъём",
+	"key.silverfishyr.screenshot": "Скриншот на сайт",
+	"silverfishyr.shots.sent": "Скриншот отправлен на сайт · копия %s",
+	"silverfishyr.shots.busy": "Предыдущий скриншот ещё отправляется",
+	"silverfishyr.shots.offline": "Сайт не ответил, кадр остался на диске: %s",
+	"silverfishyr.shots.rejected": "Сайт отказал (%s), кадр остался на диске: %s",
+	"silverfishyr.shots.failed": "Не удалось снять кадр: %s"
 }

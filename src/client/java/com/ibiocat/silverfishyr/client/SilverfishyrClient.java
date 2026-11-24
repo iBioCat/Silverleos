@@ -6,6 +6,7 @@ import com.ibiocat.silverfishyr.client.render.HollyphantRenderer;
 import com.ibiocat.silverfishyr.client.render.IonicRenderer;
 import com.ibiocat.silverfishyr.client.render.ItchCrawlerLayer;
 import com.ibiocat.silverfishyr.client.render.SilverfishyrRenderer;
+import com.ibiocat.silverfishyr.client.upload.ScreenshotUploader;
 import com.ibiocat.silverfishyr.registry.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
@@ -28,6 +29,9 @@ public class SilverfishyrClient implements ClientModInitializer {
 		EntityRenderers.register(ModEntities.HOLLYPHANT, HollyphantRenderer::new);
 
 		HudElementRegistry.addLast(Silverfishyr.id("hud/mod_version"), ModVersionHud.fromMetadata());
+
+		// F9 по умолчанию: кадр уходит на сайт, копия остаётся в screenshots/silverfishyr.
+		ScreenshotUploader.initialize();
 
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, renderer, helper, context) -> {
 			if (entityType != EntityType.PLAYER) {
