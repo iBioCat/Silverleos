@@ -40,7 +40,7 @@ public class SilverfishyrSpit extends ThrowableItemProjectile {
 			Entity owner = getOwner();
 			LivingEntity attacker = owner instanceof LivingEntity livingOwner ? livingOwner : null;
 			living.hurtServer(server, damageSources().mobProjectile(this, attacker), DAMAGE);
-			living.addEffect(new MobEffectInstance(ModEffects.ITCH, ITCH_TICKS, 0));
+			living.addEffect(new MobEffectInstance(ModEffects.ITCH, ITCH_TICKS, 0, false, false, true));
 		}
 		discard();
 	}

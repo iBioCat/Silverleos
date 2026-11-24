@@ -322,7 +322,7 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 	public boolean doHurtTarget(ServerLevel level, Entity target) {
 		boolean hit = super.doHurtTarget(level, target);
 		if (hit && target instanceof LivingEntity living) {
-			living.addEffect(new MobEffectInstance(ModEffects.ITCH, SilverfishyrSpit.ITCH_TICKS, 0));
+			living.addEffect(new MobEffectInstance(ModEffects.ITCH, SilverfishyrSpit.ITCH_TICKS, 0, false, false, true));
 		}
 		return hit;
 	}

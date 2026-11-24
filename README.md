@@ -35,6 +35,9 @@ Rare spawn in caves (no sky light, lower half of the world). Or spawn it:
 
 A Prism pack with the mod, Fabric API, and GeckoLib is on the [latest GitHub release](https://github.com/iBioCat/Silverleos/releases/latest).
 
+The mod name and version sit in the top-left corner of the in-game HUD, so you can tell which
+build is loaded without opening the mod list.
+
 ## Building
 
 Java 25 does not need to be installed: the Gradle toolchain resolver downloads it.
