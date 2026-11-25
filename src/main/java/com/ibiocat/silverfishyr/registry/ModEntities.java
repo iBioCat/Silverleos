@@ -11,96 +11,173 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacementType;
 import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/// Holder and registration point for this mod's [EntityType]s.
-public final class ModEntities {
-	public static final ResourceKey<EntityType<?>> SILVERFISHYR_KEY =
-			ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id("silverfishyr"));
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 
-	public static final EntityType<SilverfishyrEntity> SILVERFISHYR = Registry.register(
-			BuiltInRegistries.ENTITY_TYPE,
-			SILVERFISHYR_KEY,
-			// MONSTER so cave spawn uses the hostile cap; light is ignored in checkCaveSpawnRules.
-			FabricEntityType.Builder.createMob(
-							SilverfishyrEntity::new,
-							MobCategory.MONSTER,
-							mob -> mob.spawnPlacement(
-									SpawnPlacementTypes.ON_GROUND,
-									Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-									SilverfishyrEntity::checkCaveSpawnRules))
+/// Holder and registration point for this mod's [EntityType]s.
+///
+/// Each mob is described by a [MobSpec] and handed to [#registerMob(MobSpec)], because
+/// the four types were otherwise four copies of the same fifteen lines: build the key,
+/// open the builder, size it, bolt on a spawn rule, register, then separately register
+/// the attributes and hope the two lists stay in step. A fifth mob now costs one spec.
+///
+/// Two different things are registered here on purpose. A mob needs a spawn placement
+/// and an attribute set; a projectile needs neither, so it goes through the plainer
+/// [#register(String, EntityType.Builder)]. Both still funnel into one place that knows
+/// how this mod names things.
+public final class ModEntities {
+
+	/// Attributes have to be registered through [FabricDefaultAttributeRegistry], not on
+	/// the type builder, so they are collected while the specs run and flushed together by
+	/// [#initialize()]. Declared first: static initialisers run in textual order, and the
+	/// specs below add to it.
+	private static final List<Runnable> ATTRIBUTE_REGISTRATIONS = new ArrayList<>();
+
+	public static final EntityType<SilverfishyrEntity> SILVERFISHYR = registerMob(
+			new MobSpec<>(SilverfishyrEntity::new, "silverfishyr", MobCategory.MONSTER)
+					// MONSTER so the cave spawn uses the hostile cap; the canon says light does
+					// not decide whether it spawns, and checkMobSpawnRules never looks at it.
 					// 1.0 wide so a mob flush to a wall is not already inside the next block.
 					.sized(1.0f, 1.9f)
 					.eyeHeight(1.55f)
-					.clientTrackingRange(10)
-					.build(SILVERFISHYR_KEY)
-	);
+					.spawnRules(SilverfishyrEntity::checkCaveSpawnRules)
+					.attributes(SilverfishyrEntity::createAttributes));
 
-	public static final ResourceKey<EntityType<?>> SILVERFISHYR_SPIT_KEY =
-			ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id("silverfishyr_spit"));
-
-	public static final EntityType<SilverfishyrSpit> SILVERFISHYR_SPIT = Registry.register(
-			BuiltInRegistries.ENTITY_TYPE,
-			SILVERFISHYR_SPIT_KEY,
+	/// Thrown spit. Not a mob: no attributes, no spawn placement, so it skips [MobSpec].
+	public static final EntityType<SilverfishyrSpit> SILVERFISHYR_SPIT = register(
+			"silverfishyr_spit",
 			EntityType.Builder.<SilverfishyrSpit>of(SilverfishyrSpit::new, MobCategory.MISC)
 					.sized(0.25f, 0.25f)
 					.clientTrackingRange(4)
-					.updateInterval(10)
-					.build(SILVERFISHYR_SPIT_KEY)
-	);
+					.updateInterval(10));
 
-	/// Ionic (Ионик): neutral floating gas creature. CREATURE, not MONSTER — it ignores
-	/// the player until provoked, so it should not eat the hostile spawn cap.
-	public static final ResourceKey<EntityType<?>> IONIC_KEY =
-			ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id("ionic"));
-
-	public static final EntityType<IonicEntity> IONIC = Registry.register(
-			BuiltInRegistries.ENTITY_TYPE,
-			IONIC_KEY,
-			FabricEntityType.Builder.createMob(
-							IonicEntity::new,
-							MobCategory.CREATURE,
-							mob -> mob.spawnPlacement(
-									SpawnPlacementTypes.ON_GROUND,
-									Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-									IonicEntity::checkIonicSpawnRules))
+	/// Ionic (Ионик): neutral floating gas. CREATURE, not MONSTER — it ignores the player
+	/// until provoked, so it should not eat the hostile spawn cap.
+	public static final EntityType<IonicEntity> IONIC = registerMob(
+			new MobSpec<>(IonicEntity::new, "ionic", MobCategory.CREATURE)
 					.sized(0.9f, 1.8f)
 					.eyeHeight(1.5f)
-					.clientTrackingRange(10)
-					.build(IONIC_KEY)
-	);
+					.spawnRules(IonicEntity::checkIonicSpawnRules)
+					.attributes(IonicEntity::createAttributes));
 
-	/// Hollyphant (Святослоник): neutral floating holy elephant.
-	public static final ResourceKey<EntityType<?>> HOLLYPHANT_KEY =
-			ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id("hollyphant"));
-
-	public static final EntityType<HollyphantEntity> HOLLYPHANT = Registry.register(
-			BuiltInRegistries.ENTITY_TYPE,
-			HOLLYPHANT_KEY,
-			// CREATURE for the same reason as the Ionic: a neutral hovering mob should not
-			// eat the hostile spawn cap. Daytime and crowd checks live in the spawn rules.
-			FabricEntityType.Builder.createMob(
-							HollyphantEntity::new,
-							MobCategory.CREATURE,
-							mob -> mob.spawnPlacement(
-									SpawnPlacementTypes.ON_GROUND,
-									Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-									HollyphantEntity::checkHollyphantSpawnRules))
+	/// Hollyphant (Святослоник): neutral floating holy elephant. CREATURE for the same
+	/// reason as the Ionic; the daytime and crowd checks live in its spawn rules.
+	public static final EntityType<HollyphantEntity> HOLLYPHANT = registerMob(
+			new MobSpec<>(HollyphantEntity::new, "hollyphant", MobCategory.CREATURE)
 					.sized(1.4f, 1.6f)
 					.eyeHeight(1.3f)
-					.clientTrackingRange(10)
-					.build(HOLLYPHANT_KEY)
-	);
+					.spawnRules(HollyphantEntity::checkHollyphantSpawnRules)
+					.attributes(HollyphantEntity::createAttributes));
 
 	private ModEntities() {}
 
+	/// Registers the attributes collected by every spec above.
+	///
+	/// Cleared afterwards so a second call is a no-op: registering an attribute set twice
+	/// would be harmless today, but silently so, and the next person to call this should
+	/// not have to guess whether it is safe.
 	public static void initialize() {
-		FabricDefaultAttributeRegistry.register(SILVERFISHYR, SilverfishyrEntity.createAttributes());
-		// Floating mobs are null-safe in air only if the attribute set includes flight.
-		FabricDefaultAttributeRegistry.register(IONIC, IonicEntity.createAttributes());
-		FabricDefaultAttributeRegistry.register(HOLLYPHANT, HollyphantEntity.createAttributes());
+		for (Runnable registration : ATTRIBUTE_REGISTRATIONS) {
+			registration.run();
+		}
+		ATTRIBUTE_REGISTRATIONS.clear();
+	}
+
+	/// Builds and registers the type, then queues its attributes for [#initialize()].
+	private static <T extends Mob> EntityType<T> registerMob(MobSpec<T> spec) {
+		EntityType.Builder<T> builder = FabricEntityType.Builder
+				.createMob(spec.factory, spec.category,
+						mob -> mob.spawnPlacement(spec.placement, spec.heightmap, spec.spawnRules))
+				.sized(spec.width, spec.height)
+				.clientTrackingRange(spec.trackingRange);
+		// Left alone when unset, so the vanilla `height * 0.85` heuristic still applies.
+		if (spec.eyeHeight > 0.0f) {
+			builder = builder.eyeHeight(spec.eyeHeight);
+		}
+
+		EntityType<T> type = register(spec.name, builder);
+		if (spec.attributes != null) {
+			Supplier<AttributeSupplier.Builder> attributes = spec.attributes;
+			ATTRIBUTE_REGISTRATIONS.add(() -> {
+				FabricDefaultAttributeRegistry.register(type, attributes.get());
+				// A mob whose attributes never made it to the registry does not fail here:
+				// it fails the first time one spawns, in the middle of a world, as a crash
+				// from `LivingEntity`'s constructor. Ask now, while the answer is cheap.
+				if (!DefaultAttributes.hasSupplier(type)) {
+					throw new IllegalStateException("No default attributes were registered for " + spec.name);
+				}
+			});
+		}
+		return type;
+	}
+
+	private static <T extends Entity> EntityType<T> register(String name, EntityType.Builder<T> builder) {
+		ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, Silverfishyr.id(name));
+		return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, builder.build(key));
+	}
+
+	/// What a mob needs to exist, in one place.
+	///
+	/// The defaults are the common case: a ground-walking mob on the motion-blocking
+	/// heightmap, tracked within ten chunks, following the vanilla spawn rules. Every
+	/// field a mob does not override is one nobody has to copy from its neighbour.
+	private static final class MobSpec<T extends Mob> {
+		private final EntityType.EntityFactory<T> factory;
+		private final String name;
+		private final MobCategory category;
+
+		private float width = 1.0f;
+		private float height = 1.0f;
+		private float eyeHeight;
+		private int trackingRange = 10;
+		private SpawnPlacementType placement = SpawnPlacementTypes.ON_GROUND;
+		private Heightmap.Types heightmap = Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
+		private SpawnPlacements.SpawnPredicate<T> spawnRules =
+				(type, level, reason, pos, random) -> Mob.checkMobSpawnRules(type, level, reason, pos, random);
+		private Supplier<AttributeSupplier.Builder> attributes;
+
+		private MobSpec(EntityType.EntityFactory<T> factory, String name, MobCategory category) {
+			this.factory = factory;
+			this.name = name;
+			this.category = category;
+		}
+
+		private MobSpec<T> sized(float width, float height) {
+			this.width = width;
+			this.height = height;
+			return this;
+		}
+
+		private MobSpec<T> eyeHeight(float eyeHeight) {
+			this.eyeHeight = eyeHeight;
+			return this;
+		}
+
+		private MobSpec<T> trackingRange(int trackingRange) {
+			this.trackingRange = trackingRange;
+			return this;
+		}
+
+		private MobSpec<T> spawnRules(SpawnPlacements.SpawnPredicate<T> spawnRules) {
+			this.spawnRules = spawnRules;
+			return this;
+		}
+
+		private MobSpec<T> attributes(Supplier<AttributeSupplier.Builder> attributes) {
+			this.attributes = attributes;
+			return this;
+		}
 	}
 }

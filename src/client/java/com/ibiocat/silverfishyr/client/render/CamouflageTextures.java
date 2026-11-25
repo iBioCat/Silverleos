@@ -100,7 +100,10 @@ final class CamouflageTextures {
 			return;
 		}
 
-		int[] painted = CamoPainter.paint(source, SIZE, SIZE, collect(entity), camo);
+		Surroundings surroundings = collect(entity);
+		int[] painted = CamoPainter.paint(
+				source, SIZE, SIZE, surroundings.base(), surroundings.floor(),
+				CamoRegions.legs(), camo);
 		for (int y = 0; y < SIZE; y++) {
 			for (int x = 0; x < SIZE; x++) {
 				dest.setPixel(x, y, painted[y * SIZE + x]);
@@ -130,13 +133,17 @@ final class CamouflageTextures {
 		return hash;
 	}
 
-	private static List<CamoPainter.Face> collect(SilverfishyrEntity entity) {
+	private static Surroundings collect(SilverfishyrEntity entity) {
 		Minecraft minecraft = Minecraft.getInstance();
 		BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
 		Level level = entity.level();
 		BlockPos origin = entity.blockPosition();
 
-		List<CamoPainter.Face> faces = new ArrayList<>();
+		// Split by where the block sits, not by which way its face points: everything at
+		// or above the feet is scenery behind the mob, and only the ground it stands on
+		// should colour the feet.
+		List<CamoPainter.Face> floor = new ArrayList<>();
+		List<CamoPainter.Face> walls = new ArrayList<>();
 		for (Spot spot : SPOTS) {
 			BlockPos pos = origin.offset(spot.dx(), spot.dy(), spot.dz());
 			BlockState state = level.getBlockState(pos);
@@ -146,10 +153,24 @@ final class CamouflageTextures {
 
 			int[] pixels = composeFace(models, level, state, pos, faceOf(spot));
 			if (pixels != null) {
-				faces.add(new CamoPainter.Face(pixels, spot.weight()));
+				CamoPainter.Face face = new CamoPainter.Face(pixels, spot.weight());
+				(spot.dy() < 0 ? floor : walls).add(face);
 			}
 		}
-		return faces;
+		return new Surroundings(floor, walls);
+	}
+
+	/// What the mob is standing on, and what stands around it.
+	///
+	/// The two are kept apart because they are different colours: a cave floor and the wall
+	/// beside it should not average into one dusty brown, and the canon asks for the floor
+	/// on the legs and the walls on the body.
+	private record Surroundings(List<CamoPainter.Face> floor, List<CamoPainter.Face> walls) {
+		/// A mob in a one-block hole has a ceiling and a floor but no wall faces at all;
+		/// then the floor is the only thing there is to paint the body with.
+		private List<CamoPainter.Face> base() {
+			return this.walls.isEmpty() ? this.floor : this.walls;
+		}
 	}
 
 	/// Bakes one visible block face into a FACE x FACE tile.

@@ -67,6 +67,39 @@ final class CamoPainter {
 		return out;
 	}
 
+	/// Two collages, one skin: `faces` paints everything, `regionFaces` paints only the
+	/// texels that `region` marks with a `1`.
+	///
+	/// The reason is scale. A wall and the floor under it are different colours, and
+	/// averaging both into one palette makes the mob uniformly dusty. The canon wants the
+	/// floor on the legs and the walls on the body, and that needs two palettes rather than
+	/// one. Both passes blend against the same original at the same `camo`, so the texels
+	/// taken from the second one are exactly as faded as the rest.
+	///
+	/// `region` is indexed like `original`; `null` or an empty `regionFaces` means "no
+	/// second pass", and the result is the plain single collage.
+	static int[] paint(
+			int[] original,
+			int width,
+			int height,
+			List<Face> faces,
+			List<Face> regionFaces,
+			int[] region,
+			float camo) {
+		int[] out = paint(original, width, height, faces, camo);
+		if (region == null || regionFaces.isEmpty()) {
+			return out;
+		}
+
+		int[] accents = paint(original, width, height, regionFaces, camo);
+		for (int i = 0; i < out.length && i < region.length; i++) {
+			if (region[i] != 0) {
+				out[i] = accents[i];
+			}
+		}
+		return out;
+	}
+
 	/// Average colour of every face, weighted by how much that face matters.
 	private static int weightedMean(List<Face> faces) {
 		double[] sum = new double[3];
