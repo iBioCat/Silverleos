@@ -23,7 +23,8 @@ import java.util.zip.ZipFile;
 ///     javac -d tools/camo-preview/out -encoding UTF-8 \
 ///         tools/camo-preview/CamoPreview.java \
 ///         src/client/java/com/ibiocat/silverfishyr/client/render/CamoPainter.java
-///     java -cp tools/camo-preview/out CamoPreview <client.jar> <mod.jar> <outdir>
+///     java -cp tools/camo-preview/out com.ibiocat.silverfishyr.client.render.CamoPreview \
+///         <client.jar> <mod.jar> <outdir>
 ///
 /// `client.jar` is the vanilla resources jar (block textures); `mod.jar` supplies the skin
 /// and the leg mask. Both are read, never written.

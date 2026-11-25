@@ -34,6 +34,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /// Transparent UV holes stay empty; every opaque texel is painted with a block
 /// face and blended back toward the original skin as the mob reveals.
 ///
+/// Two palettes, not one: whatever the mob stands on paints the legs and everything
+/// else paints the body, in the proportions the canon asks for. The texels that belong
+/// to a leg are not guessable from the texture — see {@link CamoRegions}.
+///
 /// Faces are taken the way a player would actually see them: the top of the
 /// floor, the side of a wall, the underside of a ceiling. That matters more than
 /// it sounds — a grass block's particle sprite is dirt, so sampling it turned the
