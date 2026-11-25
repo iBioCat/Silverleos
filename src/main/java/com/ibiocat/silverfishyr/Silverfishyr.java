@@ -3,6 +3,7 @@ package com.ibiocat.silverfishyr;
 import com.ibiocat.silverfishyr.registry.ModEffects;
 import com.ibiocat.silverfishyr.registry.ModEntities;
 import com.ibiocat.silverfishyr.registry.ModItems;
+import com.ibiocat.silverfishyr.registry.ModSounds;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -29,6 +30,7 @@ public class Silverfishyr implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModEffects.initialize();
+		ModSounds.initialize();
 		ModEntities.initialize();
 		ModItems.initialize();
 		registerSpawns();

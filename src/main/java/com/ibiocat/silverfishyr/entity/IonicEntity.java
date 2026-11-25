@@ -1,5 +1,6 @@
 package com.ibiocat.silverfishyr.entity;
 
+import com.ibiocat.silverfishyr.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -184,7 +185,8 @@ public class IonicEntity extends AbstractFloatingMob {
 
 	@Override
 	protected SoundEvent getHurtSound(DamageSource source) {
-		return SoundEvents.BREEZE_HURT;
+		// Placeholder screech: the breeze's own hurt sound reads as wind, not as a cry.
+		return ModSounds.IONIC_SCREAM;
 	}
 
 	@Override
@@ -245,7 +247,7 @@ public class IonicEntity extends AbstractFloatingMob {
 				30,
 				CLOUD_RADIUS * 0.55D, CLOUD_RADIUS * 0.35D, CLOUD_RADIUS * 0.55D,
 				0.0D);
-		this.playSound(SoundEvents.BREEZE_SHOOT, 1.2F, 0.6F);
+		this.playSound(ModSounds.IONIC_GAS, 1.2F, 0.6F);
 	}
 
 	/// Follows whoever hit it and lets out a cloud whenever the target is inside its reach.

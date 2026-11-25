@@ -1,0 +1,37 @@
+{
+	"silverfishyr_reveal": {
+		"sounds": [
+			"silverfishyr:silverfishyr_reveal"
+		]
+	},
+	"silverfishyr_spit": {
+		"sounds": [
+			"silverfishyr:silverfishyr_spit"
+		]
+	},
+	"silverfishyr_claw": {
+		"sounds": [
+			"silverfishyr:silverfishyr_claw"
+		]
+	},
+	"ionic_gas": {
+		"sounds": [
+			"silverfishyr:ionic_gas"
+		]
+	},
+	"ionic_scream": {
+		"sounds": [
+			"silverfishyr:ionic_scream"
+		]
+	},
+	"hollyphant_cast": {
+		"sounds": [
+			"silverfishyr:hollyphant_cast"
+		]
+	},
+	"hollyphant_cry": {
+		"sounds": [
+			"silverfishyr:hollyphant_cry"
+		]
+	}
+}

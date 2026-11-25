@@ -5,6 +5,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.object.PlayState;
 import com.ibiocat.silverfishyr.effect.UpliftEffect;
 import com.ibiocat.silverfishyr.registry.ModEffects;
+import com.ibiocat.silverfishyr.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -171,7 +172,8 @@ public class HollyphantEntity extends AbstractFloatingMob {
 
 	@Override
 	protected SoundEvent getHurtSound(DamageSource source) {
-		return SoundEvents.ALLAY_HURT;
+		// Placeholder trumpet. The allay's chirp is the wrong animal entirely.
+		return ModSounds.HOLLYPHANT_CRY;
 	}
 
 	@Override
@@ -220,7 +222,7 @@ public class HollyphantEntity extends AbstractFloatingMob {
 				0.7D,
 				0.55D,
 				0.02D);
-		this.playSound(SoundEvents.ALLAY_ITEM_GIVEN, 1.0F, 0.6F);
+		this.playSound(ModSounds.HOLLYPHANT_CAST, 1.0F, 0.6F);
 	}
 
 	/// Follows whoever hit it, then casts whenever the target is inside six blocks and

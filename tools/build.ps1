@@ -51,8 +51,19 @@ if (Test-Path $patch) {
 
 Push-Location $repo
 try {
-    & (Join-Path $repo 'gradlew.bat') --no-daemon --no-watch-fs @GradleArgs
-    $code = $LASTEXITCODE
+    # gradlew пишет в stderr даже в мирное время (например, NOTE про JDK_JAVA_OPTIONS), а
+    # при $ErrorActionPreference = 'Stop' PowerShell считает это ошибкой и валит весь скрипт
+    # до того, как будет прочитан код возврата. Поэтому ровно на вызов Gradle режим
+    # ослабляем и судим о результате только по $LASTEXITCODE.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & (Join-Path $repo 'gradlew.bat') --no-daemon --no-watch-fs @GradleArgs 2>&1 |
+            Tee-Object -FilePath (Join-Path $tc 'build.log')
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
 } finally {
     Pop-Location
 }
