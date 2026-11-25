@@ -5,9 +5,10 @@ import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
 import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.util.GeckoLibUtil;
-import com.ibiocat.silverfishyr.registry.ModEffects;
+import com.ibiocat.silverfishyr.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -15,12 +16,11 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -62,6 +62,12 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 	private static final RawAnimation HIDE_ANIM = RawAnimation.begin().thenLoop("hide");
 	private static final RawAnimation ATTACK_ANIM = RawAnimation.begin().thenPlay("attack");
 	private static final RawAnimation DEATH_ANIM = RawAnimation.begin().thenPlayAndHold("death");
+	/// Standing up out of the camouflage crouch. The clip is a placeholder generated from
+	/// the `hide` → `idle` poses by `tools/make-placeholder-animations.py`; Dima's own
+	/// `hands_up` drops in under the same name.
+	private static final RawAnimation STAND_ANIM = RawAnimation.begin().thenPlay("hands_up");
+	/// The spit used to borrow `attack`; now it has its own name, same placeholder story.
+	private static final RawAnimation SHOOTING_ANIM = RawAnimation.begin().thenPlay("shooting");
 
 	private static final EntityDataAccessor<Float> DATA_VISIBILITY =
 			SynchedEntityData.defineId(SilverfishyrEntity.class, EntityDataSerializers.FLOAT);
@@ -74,9 +80,18 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 	private static final int REVEAL_AFTER_HIT_TICKS = 40;
 	private static final int SPIT_COOLDOWN_TICKS = 10 * 20;
 	private static final int SPIT_WINDUP_TICKS = 10;
-	private static final float SPIT_MAX_RANGE = 16.0F;
+	/// Canon: "плевок с дистанции не более 10 блоков" — the old 16 outranged the doc.
+	private static final float SPIT_MAX_RANGE = 10.0F;
+	/// Canon: closer than one block it goes for the claws and does not spit at all.
+	private static final float SPIT_MIN_RANGE = 1.0F;
 	private static final float SPIT_SPEED = 1.2F;
 	private static final float SPIT_INACCURACY = 4.0F;
+	/// Canon: "не более одного на 3×3 чанка". 3×3 chunks is 48 blocks across, so 24 to
+	/// each side — the same rule the Hollyphant already enforces.
+	private static final int MAX_PER_AREA = 1;
+	private static final double AREA_RADIUS = 24.0D;
+	/// Canon mountain population: above Y 300, well clear of the cave band below.
+	private static final int MOUNTAIN_MIN_Y = 300;
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -101,8 +116,15 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 				.add(Attributes.KNOCKBACK_RESISTANCE, 0.4D);
 	}
 
-	/// Natural cave spawn: lower half of the dimension, no sky, light ignored. Eggs and
-	/// `/summon` skip the cave checks so they still work on the surface.
+	/// Natural spawn, two populations, one predicate:
+	///
+	/// - **mountains** — above [MOUNTAIN_MIN_Y] in a mountain biome, sky visible. Canon says
+	///   "горы: высоко, Y > 300", and the light does not matter, which is why the mountain
+	///   branch does not look at light at all.
+	/// - **caves** — no sky overhead and below the middle of the dimension, light ignored.
+	///
+	/// Both read the same 3×3-chunk cap. Eggs and `/summon` skip every check so the mob can
+	/// still be placed anywhere on purpose.
 	public static boolean checkCaveSpawnRules(
 			EntityType<SilverfishyrEntity> type,
 			ServerLevelAccessor level,
@@ -114,6 +136,13 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 		}
 		if (level.getDifficulty() == Difficulty.PEACEFUL) {
 			return false;
+		}
+		// Counting loaded entities is only safe once the chunk is live, not during gen.
+		if (reason == EntitySpawnReason.NATURAL && countNearby(level, pos) >= MAX_PER_AREA) {
+			return false;
+		}
+		if (level.getBiome(pos).is(BiomeTags.IS_MOUNTAIN) && pos.getY() > MOUNTAIN_MIN_Y) {
+			return Mob.checkMobSpawnRules(type, level, reason, pos, random);
 		}
 		if (level.canSeeSky(pos)) {
 			return false;
@@ -127,7 +156,12 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 
 	@Override
 	public int getMaxSpawnClusterSize() {
-		return 1;
+		return MAX_PER_AREA;
+	}
+
+	private static int countNearby(ServerLevelAccessor level, BlockPos pos) {
+		AABB area = new AABB(pos).inflate(AREA_RADIUS);
+		return level.getLevel().getEntitiesOfClass(SilverfishyrEntity.class, area).size();
 	}
 
 	@Override
@@ -214,6 +248,7 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 
 		float target = shouldReveal() ? 1.0F : HIDDEN_VISIBILITY;
 		float current = getVisibility();
+		float before = current;
 		if (current < target) {
 			current = Math.min(target, current + VISIBILITY_STEP);
 		} else if (current > target) {
@@ -221,6 +256,12 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 		}
 
 		setVisibility(current);
+		// The moment camouflage tips over, not every tick of the ramp: the stand-up clip
+		// and its sound fire once per reveal.
+		if (before < 0.5F && current >= 0.5F) {
+			triggerAnim("reveal", "stand");
+			playSound(ModSounds.SILVERFISHYR_REVEAL, 1.0F, 0.9F + this.random.nextFloat() * 0.2F);
+		}
 	}
 
 	/// External reasons to drop camouflage. Walking is not included: stroll used to
@@ -311,6 +352,12 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 			return state.setAndContinue(IDLE_ANIM);
 		}));
 		controllers.add(DefaultAnimations.genericAttackAnimation(ATTACK_ANIM));
+		// One-shot clips driven by a trigger instead of a swing, so `shooting` and
+		// `hands_up` are reachable before Dima's versions of them exist.
+		controllers.add(new AnimationController<>("spit", 5, state -> PlayState.STOP)
+				.triggerableAnim("spit", SHOOTING_ANIM));
+		controllers.add(new AnimationController<>("reveal", 5, state -> PlayState.STOP)
+				.triggerableAnim("stand", STAND_ANIM));
 	}
 
 	@Override
@@ -321,8 +368,10 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 	@Override
 	public boolean doHurtTarget(ServerLevel level, Entity target) {
 		boolean hit = super.doHurtTarget(level, target);
-		if (hit && target instanceof LivingEntity living) {
-			living.addEffect(new MobEffectInstance(ModEffects.ITCH, SilverfishyrSpit.ITCH_TICKS, 0, false, false, true));
+		if (hit) {
+			// Canon: the claws are "обычные удары без эффекта" — itch belongs to the spit,
+			// which applies it in SilverfishyrSpit#onHitEntity. A claw swing only gets a slap.
+			playSound(ModSounds.SILVERFISHYR_CLAW, 1.0F, 0.85F + this.random.nextFloat() * 0.3F);
 		}
 		return hit;
 	}
@@ -335,8 +384,10 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 		Vec3 to = target.getEyePosition().subtract(spit.position());
 		spit.shoot(to.x, to.y, to.z, SPIT_SPEED, SPIT_INACCURACY);
 		this.level().addFreshEntity(spit);
-		this.playSound(SoundEvents.LLAMA_SPIT, 1.0F, 0.7F + this.random.nextFloat() * 0.3F);
-		this.swing(InteractionHand.MAIN_HAND);
+		playSound(ModSounds.SILVERFISHYR_SPIT, 1.0F, 0.75F + this.random.nextFloat() * 0.3F);
+		// No swing: the shared swing-driven `attack` clip used to fire here and read as a
+		// melee lunge. The spit now has its own triggerable clip instead.
+		triggerAnim("spit", "spit");
 		this.openedWithSpit = true;
 		this.spitCooldown = SPIT_COOLDOWN_TICKS;
 	}
@@ -354,6 +405,7 @@ public class SilverfishyrEntity extends PathfinderMob implements GeoEntity {
 			return target != null
 					&& target.isAlive()
 					&& spitCooldown <= 0
+					&& distanceTo(target) > SPIT_MIN_RANGE
 					&& distanceTo(target) < SPIT_MAX_RANGE
 					&& hasLineOfSight(target);
 		}
