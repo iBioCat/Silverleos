@@ -20,4 +20,9 @@ public class HollyphantRenderer extends GeoEntityRenderer<HollyphantEntity, Livi
 		// silhouette is emissive — no hand-drawn mask to keep in sync with the skin.
 		this.withRenderLayer(new FullBodyGlowLayer<>(this));
 	}
+
+	@Override
+	public int getPackedOverlay(HollyphantEntity animatable, Void relatedObject, float partialTick, float whiteOverlayProgress) {
+		return HurtOverlay.packedOverlay(animatable);
+	}
 }

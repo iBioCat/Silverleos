@@ -83,6 +83,20 @@ public class HollyphantEntity extends AbstractFloatingMob {
 		return LIGHT_EMISSION;
 	}
 
+	/// `death` is 1.25 s in Dima's animation file, and vanilla keeps a corpse for twenty
+	/// ticks — a second. The clip was being cut off just short of the end, which is what
+	/// "анимации смерти нет" looked like from the player's side.
+	@Override
+	protected int deathTicks() {
+		return 25;
+	}
+
+	/// Dima, 25 Nov: "чтобы он выше 16 блоков не взлетал над уровнем ближайшей поверхности".
+	@Override
+	protected int maxHeightAboveSurface() {
+		return 16;
+	}
+
 	/// Natural spawn: daytime on the surface of the mountains, flower forests and jungles.
 	/// Eggs and `/summon` skip the checks so it can still be placed anywhere.
 	public static boolean checkHollyphantSpawnRules(

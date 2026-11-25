@@ -24,8 +24,10 @@ import net.minecraft.world.entity.LivingEntity;
 /// before casting (see `HollyphantEntity.UpliftGoal`).
 public class UpliftEffect extends MobEffect {
 	public static final int COLOR = 0xF2C13C;
-	/// The doc's five seconds, exactly: the lift ends on its own and is not refreshed.
-	public static final int DURATION_TICKS = 100;
+	/// Eight seconds, Dima's number of 25 Nov — the doc said five, and five seconds of
+	/// levitation barely gets a player over the treetops. The effect still ends on its own
+	/// and cannot be refreshed: [LivingEntity#hasEffect] is checked before every cast.
+	public static final int DURATION_TICKS = 8 * 20;
 	private static final int PARTICLE_INTERVAL = 4;
 
 	public UpliftEffect() {

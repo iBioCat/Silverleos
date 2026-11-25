@@ -9,10 +9,17 @@ import net.minecraft.world.effect.MobEffect;
 /// Colour is not decoration: it is the only warning the player gets about which debuff
 /// the cloud carries, so the variant travels in synched data, survives a save/load, and
 /// picks both the effect and the texture.
+///
+/// The numbers are the **average colour of the skin itself**, measured by
+/// `tools/ionic-colors.py`. They used to be picked by eye, and by eye they drifted: the
+/// haze around the mob came out a different colour from the mob — Dima, 25 Nov: "спирали
+/// вокруг него — его цвета должны быть". Measuring the texture is the only answer that
+/// stays true when Dima repaints the skin; re-run the tool after an export and paste the
+/// three values.
 public enum IonicVariant {
-	SUFFOCATION("ionic", 0x4FD2D2),
-	VENOM("ionic_venom", 0x9B4FD0),
-	CORROSION("ionic_sulfur", 0xD8C63C);
+	SUFFOCATION("ionic", 0x20E7BE),
+	VENOM("ionic_venom", 0x8820E8),
+	CORROSION("ionic_sulfur", 0xE88D20);
 
 	private static final IonicVariant[] VALUES = values();
 

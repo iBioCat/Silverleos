@@ -11,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 /// so this is 1 HP every two seconds, and it stops at half a heart: the gas wears the
 /// player down and slows them, but the kill always belongs to something else.
 public class SuffocationEffect extends MobEffect {
-	public static final int COLOR = 0x4FD2D2;
+	public static final int COLOR = 0x20E7BE;
 
 	public SuffocationEffect() {
 		super(MobEffectCategory.HARMFUL, COLOR);

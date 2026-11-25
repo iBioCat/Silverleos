@@ -13,7 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 /// suffocation, cannot land the killing blow: corrosion is the gas that ruins a fight,
 /// not the one that ends it.
 public class CorrosionEffect extends MobEffect {
-	public static final int COLOR = 0xD8C63C;
+	public static final int COLOR = 0xE88D20;
 
 	public CorrosionEffect() {
 		super(MobEffectCategory.HARMFUL, COLOR);

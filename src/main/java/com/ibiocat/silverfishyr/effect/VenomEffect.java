@@ -10,7 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 /// Vanilla poison stops at half a heart; canon says venom "может убить", so this one
 /// keeps ticking on a dying target.
 public class VenomEffect extends MobEffect {
-	public static final int COLOR = 0x9B4FD0;
+	public static final int COLOR = 0x8820E8;
 
 	public VenomEffect() {
 		super(MobEffectCategory.HARMFUL, COLOR);

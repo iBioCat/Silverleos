@@ -1,5 +1,8 @@
 package com.ibiocat.silverfishyr.entity;
 
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.object.PlayState;
 import com.ibiocat.silverfishyr.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ColorParticleOption;
@@ -16,6 +19,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,6 +39,7 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
 
@@ -54,12 +59,20 @@ public class IonicEntity extends AbstractFloatingMob {
 
 	/// Canon: "дальность облака — 15 блоков".
 	private static final double CLOUD_RANGE = 15.0D;
-	/// The cloud hangs around whoever it caught, not just the one it aimed at.
-	private static final double CLOUD_RADIUS = 3.5D;
+	/// Radius of the real [AreaEffectCloud] the cast leaves behind: whoever is inside it
+	/// breathes the gas, whoever walked around it does not. Dima, 25 Nov: "и только если
+	/// попадаешь в это облако, то получаешь урон".
+	private static final float CLOUD_RADIUS = 2.5F;
 	private static final int CLOUD_DURATION_TICKS = 100;
+	/// How long the cloud itself hangs in the air before it melts away.
+	private static final int CLOUD_LIFETIME_TICKS = 100;
+	/// The cast is the whole `attack` clip — two seconds. Dima: "он как бы его кастует,
+	/// поэтому анимация продолжительная"; the cloud leaves on the clip's release frame.
+	private static final int CAST_WINDUP_TICKS = 40;
+	/// Ticks the cloud spends travelling from the Ionic to the player.
+	private static final int CLOUD_FLIGHT_TICKS = 12;
 	/// Breathing room between clouds, so a single Ionic cannot chain-lock a fight.
 	private static final int CLOUD_COOLDOWN_TICKS = 60;
-	private static final int CLOUD_WINDUP_TICKS = 10;
 	/// Canon: "не более одного-двух на площадь 2х2 чанка".
 	private static final int MAX_PER_AREA = 2;
 	private static final double AREA_RADIUS = 16.0D;
@@ -74,6 +87,14 @@ public class IonicEntity extends AbstractFloatingMob {
 	private static final float PROJECTILE_DAMAGE_MULTIPLIER = 0.5F;
 
 	private int cloudCooldown;
+	/// The cloud that is currently in the air, and the last leg of its flight.
+	///
+	/// A vanilla [AreaEffectCloud] does all the work — particles, radius, "who is inside" —
+	/// so nothing new had to be registered or rendered. It just has no idea how to travel,
+	/// and Dima's attack moves: he pulls his arms back and pushes the cloud at the player.
+	private AreaEffectCloud flyingCloud;
+	private int cloudFlightTicks;
+	private Vec3 cloudTarget;
 
 	public IonicEntity(EntityType<? extends IonicEntity> entityType, Level level) {
 		super(entityType, level);
@@ -92,6 +113,19 @@ public class IonicEntity extends AbstractFloatingMob {
 	@Override
 	protected int lightEmission() {
 		return LIGHT_EMISSION;
+	}
+
+	/// `death` is two seconds and vanilla clears the corpse after one, so the clip was
+	/// being cut in half — Dima's "анимация смерти работает некорректно".
+	@Override
+	protected int deathTicks() {
+		return 40;
+	}
+
+	/// Dima, 25 Nov: "чтобы он выше 6 блоков не взлетал над уровнем ближайшей поверхности".
+	@Override
+	protected int maxHeightAboveSurface() {
+		return 6;
 	}
 
 	/// Natural spawn: caves, mountains and forests, but torches and crowds keep it away.
@@ -197,9 +231,46 @@ public class IonicEntity extends AbstractFloatingMob {
 	@Override
 	public void tick() {
 		super.tick();
-		if (this.tickCount % AMBIENT_PARTICLE_INTERVAL == 0 && this.level() instanceof ServerLevel serverLevel) {
+		if (!(this.level() instanceof ServerLevel serverLevel)) {
+			return;
+		}
+		if (this.tickCount % AMBIENT_PARTICLE_INTERVAL == 0) {
 			this.emitAmbientGas(serverLevel);
 		}
+		this.tickCloud();
+	}
+
+	/// Moves the cast cloud along its flight path, and lets go of it when it lands.
+	///
+	/// A straight interpolation is enough and is what the player sees: a puff that leaves
+	/// the Ionic's hands and drifts to where they stood. It is not homing — the target
+	/// position is remembered at launch, so walking out of the way works.
+	private void tickCloud() {
+		AreaEffectCloud cloud = this.flyingCloud;
+		if (cloud == null) {
+			return;
+		}
+		if (!cloud.isAlive()) {
+			this.flyingCloud = null;
+			return;
+		}
+		if (this.cloudFlightTicks <= 0 || this.cloudTarget == null) {
+			return;
+		}
+		this.cloudFlightTicks--;
+		Vec3 here = cloud.position();
+		Vec3 delta = this.cloudTarget.subtract(here);
+		double step = 1.0D / (this.cloudFlightTicks + 1);
+		cloud.setPos(here.x + delta.x * step, here.y + delta.y * step, here.z + delta.z * step);
+	}
+
+	@Override
+	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+		super.registerControllers(controllers);
+		// The cast had no clip at all: an Ionic never sets `swinging`, so the shared
+		// swing-driven attack animation could not fire even in principle.
+		controllers.add(new AnimationController<>("cast", 5, state -> PlayState.STOP)
+				.triggerableAnim("cast", ATTACK_ANIM));
 	}
 
 	/// Debuff swirls, the same ones a potion paints around its victim: they betray the gas
@@ -221,39 +292,42 @@ public class IonicEntity extends AbstractFloatingMob {
 				0.0D);
 	}
 
-	/// Lets the cloud out at [target] and everyone standing close enough to breathe it.
-	private void releaseGasCloud(LivingEntity target) {
+	/// Lets the cloud out: a real [AreaEffectCloud] at the Ionic's hands, aimed at where the
+	/// player stood when the cast finished.
+	///
+	/// Everything the cloud needs is vanilla — radius, particles, "apply the effect to what
+	/// is inside". The only thing it cannot do is travel, so [tickCloud] carries it.
+	private void castCloud(LivingEntity target) {
 		if (!(this.level() instanceof ServerLevel serverLevel)) {
 			return;
 		}
 		IonicVariant gas = this.getVariant();
-		AABB area = target.getBoundingBox().inflate(CLOUD_RADIUS, 2.0D, CLOUD_RADIUS);
-		for (Player nearby : serverLevel.getEntitiesOfClass(Player.class, area)) {
-			nearby.addEffect(new MobEffectInstance(gas.effect(), CLOUD_DURATION_TICKS, 0, false, true, true));
-		}
-		// A mob can be the attacker too, and then it is not in the player list above.
-		if (!(target instanceof Player)) {
-			target.addEffect(new MobEffectInstance(gas.effect(), CLOUD_DURATION_TICKS, 0, false, true, true));
-		}
+		AreaEffectCloud cloud = new AreaEffectCloud(serverLevel, this.getX(), this.getEyeY() - 0.5D, this.getZ());
+		cloud.setOwner(this);
+		cloud.setRadius(CLOUD_RADIUS);
+		cloud.setDuration(CLOUD_LIFETIME_TICKS);
+		cloud.setWaitTime(0);
+		// Shrinks away as it expires instead of vanishing between two frames.
+		cloud.setRadiusPerTick(-CLOUD_RADIUS / CLOUD_LIFETIME_TICKS);
+		cloud.setCustomParticle(
+				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, ARGB.opaque(gas.color())));
+		cloud.addEffect(new MobEffectInstance(gas.effect(), CLOUD_DURATION_TICKS, 0, false, true, true));
+		serverLevel.addFreshEntity(cloud);
 
-		double x = target.getX();
-		double y = target.getY() + target.getBbHeight() * 0.5D;
-		double z = target.getZ();
-		// A crowd of debuff swirls, the design doc's "сборище загогулин": the same sprite
-		// potions use, tinted with the gas colour so the variant stays readable.
-		serverLevel.sendParticles(
-				ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, ARGB.opaque(gas.color())),
-				x, y, z,
-				30,
-				CLOUD_RADIUS * 0.55D, CLOUD_RADIUS * 0.35D, CLOUD_RADIUS * 0.55D,
-				0.0D);
+		this.flyingCloud = cloud;
+		this.cloudTarget = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+		this.cloudFlightTicks = CLOUD_FLIGHT_TICKS;
 		this.playSound(ModSounds.IONIC_GAS, 1.2F, 0.6F);
 	}
 
-	/// Follows whoever hit it and lets out a cloud whenever the target is inside its reach.
-	/// There is no melee branch on purpose: if the player stays away, nothing happens.
+	/// Follows whoever hit it and casts whenever the target is inside its reach.
+	///
+	/// The attack is now two-phase, matching the clip: the arms pull back for
+	/// [CAST_WINDUP_TICKS] and only then does the cloud leave, so being hit has a moment
+	/// you can see and step out of.
 	private class GasCloudGoal extends Goal {
-		private int tick;
+		/// Ticks left of the cast that is currently being performed; `0` means "not casting".
+		private int casting;
 
 		GasCloudGoal() {
 			this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
@@ -275,14 +349,14 @@ public class IonicEntity extends AbstractFloatingMob {
 
 		@Override
 		public void start() {
-			this.tick = CLOUD_WINDUP_TICKS;
+			this.casting = 0;
 		}
 
 		@Override
 		public void stop() {
 			IonicEntity.this.getNavigation().stop();
 			IonicEntity.this.setTarget(null);
-			IonicEntity.this.cloudCooldown = 0;
+			this.casting = 0;
 		}
 
 		@Override
@@ -292,21 +366,28 @@ public class IonicEntity extends AbstractFloatingMob {
 				return;
 			}
 			IonicEntity.this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+
+			// While casting it stands where it is: a caster that keeps walking reads as a
+			// bug, and the arms are doing the work anyway.
+			if (this.casting > 0) {
+				if (--this.casting == 0 && IonicEntity.this.distanceTo(target) <= CLOUD_RANGE) {
+					IonicEntity.this.castCloud(target);
+					IonicEntity.this.cloudCooldown = CLOUD_COOLDOWN_TICKS;
+				}
+				return;
+			}
+
 			IonicEntity.this.getNavigation().moveTo(target, 1.0D);
 
 			if (IonicEntity.this.cloudCooldown > 0) {
 				IonicEntity.this.cloudCooldown--;
 				return;
 			}
-			if (this.tick > 0) {
-				this.tick--;
-				return;
-			}
-			// Breathing room, but only through open air — gas does not seep through walls.
+			// Casting needs open air — gas does not seep through walls.
 			if (IonicEntity.this.distanceTo(target) <= CLOUD_RANGE && IonicEntity.this.hasLineOfSight(target)) {
-				IonicEntity.this.releaseGasCloud(target);
-				IonicEntity.this.cloudCooldown = CLOUD_COOLDOWN_TICKS;
-				this.tick = CLOUD_WINDUP_TICKS;
+				this.casting = CAST_WINDUP_TICKS;
+				IonicEntity.this.getNavigation().stop();
+				IonicEntity.this.triggerAnim("cast", "cast");
 			}
 		}
 	}

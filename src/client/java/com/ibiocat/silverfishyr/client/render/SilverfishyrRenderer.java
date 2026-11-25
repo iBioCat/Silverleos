@@ -40,4 +40,9 @@ public class SilverfishyrRenderer extends GeoEntityRenderer<SilverfishyrEntity, 
 	public void adjustModelBonesForRender(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
 		DefaultAnimations.hardcodedHeadRotation(pass, bones, "head");
 	}
+
+	@Override
+	public int getPackedOverlay(SilverfishyrEntity animatable, @Nullable Void relatedObject, float partialTick, float whiteOverlayProgress) {
+		return HurtOverlay.packedOverlay(animatable);
+	}
 }

@@ -185,12 +185,18 @@ def hollyphant_cast(rng: random.Random) -> list[float]:
 
 
 def hollyphant_cry(rng: random.Random) -> list[float]:
-    """Low trumpet. Harmonics are what make it read as an elephant, not a kazoo."""
-    n = int(1.0 * RATE)
-    horn = tone(190, 130, n, (1.0, 0.6, 0.45, 0.3, 0.18))
-    horn = [x * e for x, e in zip(horn, env(n, 0.06, 0.35))]
+    """Low trumpet. Harmonics are what make it read as an elephant, not a kazoo.
+
+    Short on purpose. It was a full second, and Dima's note on the hurt sound is "я бы
+    обрезал, менее протяжным бы сделал": a mob that gets hit six times in a row was
+    holding one long note through all six. Half a second with a tight decay leaves the
+    trumpet recognisable and stops it overlapping itself.
+    """
+    n = int(0.55 * RATE)
+    horn = tone(200, 128, n, (1.0, 0.6, 0.45, 0.3, 0.18))
+    horn = [x * e for x, e in zip(horn, env(n, 0.015, 0.16))]
     breath = lowpass(noise(n, rng), 900)
-    breath = [x * e for x, e in zip(breath, env(n, 0.10, 0.25))]
+    breath = [x * e for x, e in zip(breath, env(n, 0.03, 0.10))]
     return normalize(mix((horn, 1.0), (breath, 0.25)))
 
 

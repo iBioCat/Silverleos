@@ -7,6 +7,9 @@ import com.ibiocat.silverfishyr.entity.IonicEntity;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.resources.Identifier;
 
 /// GeckoLib renderer for Ionic (Ионик).
 ///
@@ -42,5 +45,23 @@ public class IonicRenderer extends GeoEntityRenderer<IonicEntity, LivingEntityRe
 		// direction of travel; a rigid turn cannot break the walk pose, which is authored
 		// relative to the model's own front.
 		pass.poseStack().mulPose(Axis.YP.rotationDegrees(180.0F));
+	}
+
+	/// Translucent, because the skin already is.
+	///
+	/// Dima, 25 Nov: "я делал его полупрозрачным. Узнай, можно ли такое сделать в игре."
+	/// Yes — and the artwork is already right: 321 of the 733 visible texels in `ionic.png`
+	/// carry alpha below 255 (98…210). What threw that away was the render type: the default
+	/// `entityCutout` runs an alpha *test*, so everything above the cutoff is drawn fully
+	/// opaque and the translucency is invisible. `entityTranslucent` blends instead of
+	/// testing, so the skin finally looks like the gas it was painted as.
+	@Override
+	public RenderType getRenderType(LivingEntityRenderState renderState, Identifier texture) {
+		return RenderTypes.entityTranslucent(texture);
+	}
+
+	@Override
+	public int getPackedOverlay(IonicEntity animatable, Void relatedObject, float partialTick, float whiteOverlayProgress) {
+		return HurtOverlay.packedOverlay(animatable);
 	}
 }
