@@ -1,5 +1,6 @@
 package com.ibiocat.silverfishyr;
 
+import com.ibiocat.silverfishyr.config.SilverfishyrConfig;
 import com.ibiocat.silverfishyr.registry.ModEffects;
 import com.ibiocat.silverfishyr.registry.ModEntities;
 import com.ibiocat.silverfishyr.registry.ModItems;
@@ -33,6 +34,9 @@ public class Silverfishyr implements ModInitializer {
 		ModSounds.initialize();
 		ModEntities.initialize();
 		ModItems.initialize();
+		// After the registry, before anything can ask whether a mob may spawn: the config
+		// fills its cache from `ModEntities.mobs()` and logs which switches are off.
+		SilverfishyrConfig.load();
 		registerSpawns();
 
 		LOGGER.info("Silverfishyr stirs in the deep dark...");
